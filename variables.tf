@@ -76,22 +76,6 @@ variable "infisical_env_slug" {
   default     = "prod"
 }
 
-variable "infisical_coolify_client_identity_id" {
-  description = "Identity ID of the manually created Coolify reader identity (README step 3)."
-  type        = string
-}
-
-variable "infisical_coolify_client_id" {
-  description = "Client ID of the Coolify reader identity's Universal Auth client secret."
-  type        = string
-}
-
-variable "infisical_coolify_client_secret" {
-  description = "Client secret of the Coolify reader identity. Lives in terraform.tfvars — never in this repo."
-  type        = string
-  sensitive   = true
-}
-
 # ---------------------------------------------------------------------------
 # Domains (DNS-resolved to the Coolify server; Traefik handles TLS)
 # ---------------------------------------------------------------------------

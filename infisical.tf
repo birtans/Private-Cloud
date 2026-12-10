@@ -49,22 +49,44 @@ resource "infisical_secret_folder" "bitwarden_root" {
 }
 
 # ---------------------------------------------------------------------------
-# Reader identity for Coolify's secret-manager integration.
+# Reader identities for Coolify's secret-manager integration.
 #
-# Coolify resolves {{vault.KEY}} references at deploy time using this
-# identity. It is created MANUALLY in the Infisical UI (README step 3),
-# because the Coolify provider validates its client id at plan time and a
-# Terraform-created identity would still be unknown on the first plan.
+# Coolify resolves {{vault.KEY}} references at deploy time using these
+# identities. The bootstrap (admin) identity that authenticates Terraform
+# creates one reader per project: org role "no-access" plus "viewer" on that
+# project only — it can read that project's secrets, nothing else.
 #
-# Give it org role "no-access"; project access is granted below with the
-# "viewer" role — it can read secrets, nothing else. Its client secret is
-# stored (encrypted) in Coolify and in this stack's Terraform state — the
-# provider does not support write-only for it.
+# Each reader's client id/secret feeds straight into a Coolify integration
+# token (coolify-integration.tf). The client secrets are stored (encrypted)
+# in Coolify and in this stack's Terraform state — the Infisical and Coolify
+# providers do not support write-only for these attributes.
+#
+# NOTE: wiring integration tokens to Terraform-created identities requires
+# coolify provider >= 0.1.38 (the #1149 fix deferring client-id validation
+# to apply time). On 0.1.37 the first plan fails with "Missing Infisical
+# client id" — see the README requirement note.
 # ---------------------------------------------------------------------------
 
-resource "infisical_project_identity" "coolify_ente" {
+resource "infisical_identity" "ente_reader" {
+  name   = "coolify-reader-ente"
+  org_id = var.infisical_org_id
+  role   = "no-access"
+}
+
+resource "infisical_identity_universal_auth" "ente_reader" {
+  identity_id = infisical_identity.ente_reader.id
+}
+
+resource "infisical_identity_universal_auth_client_secret" "ente_reader" {
+  identity_id = infisical_identity.ente_reader.id
+  description = "Coolify secret-manager integration (Ente project)"
+
+  depends_on = [infisical_identity_universal_auth.ente_reader]
+}
+
+resource "infisical_project_identity" "ente_reader" {
   project_id     = infisical_project.ente.id
-  identity_id    = var.infisical_coolify_client_identity_id
+  identity_id    = infisical_identity.ente_reader.id
   adopt_existing = true
 
   roles = [
@@ -72,9 +94,26 @@ resource "infisical_project_identity" "coolify_ente" {
   ]
 }
 
-resource "infisical_project_identity" "coolify_bitwarden" {
+resource "infisical_identity" "bitwarden_reader" {
+  name   = "coolify-reader-bitwarden"
+  org_id = var.infisical_org_id
+  role   = "no-access"
+}
+
+resource "infisical_identity_universal_auth" "bitwarden_reader" {
+  identity_id = infisical_identity.bitwarden_reader.id
+}
+
+resource "infisical_identity_universal_auth_client_secret" "bitwarden_reader" {
+  identity_id = infisical_identity.bitwarden_reader.id
+  description = "Coolify secret-manager integration (Bitwarden project)"
+
+  depends_on = [infisical_identity_universal_auth.bitwarden_reader]
+}
+
+resource "infisical_project_identity" "bitwarden_reader" {
   project_id     = infisical_project.bitwarden.id
-  identity_id    = var.infisical_coolify_client_identity_id
+  identity_id    = infisical_identity.bitwarden_reader.id
   adopt_existing = true
 
   roles = [

@@ -23,9 +23,12 @@ output "ente_b2_key_id" {
   value       = try(b2_application_key.ente[0].application_key_id, null)
 }
 
-output "coolify_integration_token_uuid" {
-  description = "UUID of the Coolify↔Infisical integration token."
-  value       = coolify_integration_token.infisical.uuid
+output "coolify_integration_token_uuids" {
+  description = "UUIDs of the Coolify↔Infisical integration tokens, per project."
+  value = {
+    ente      = coolify_integration_token.infisical_ente.uuid
+    bitwarden = coolify_integration_token.infisical_bitwarden.uuid
+  }
 }
 
 output "secrets_to_generate" {
