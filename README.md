@@ -76,7 +76,7 @@ Infisical holds every secret value. Terraform needs one machine identity to
 authenticate with — it cannot create the identity it authenticates with, so
 this one is manual:
 
-1. Create an account at <https://app.infisical.com> (or self-host and set
+1. Create an account at <https://eu.infisical.com> (or self-host and set
    `infisical_host`).
 2. Create a **machine identity** with Universal Auth enabled and
    org-level rights to create projects and manage secrets (org admin is the

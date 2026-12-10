@@ -21,7 +21,7 @@ environment_name     = "production"
 # coolify_destination_uuid = ""
 
 # --- Infisical -------------------------------------------------------------
-infisical_host      = "https://app.infisical.com"
+infisical_host      = "https://eu.infisical.com"
 infisical_org_id    = "REPLACE_ME"
 infisical_client_id = "REPLACE_ME" # bootstrap machine identity (created manually)
 infisical_env_slug  = "prod"
