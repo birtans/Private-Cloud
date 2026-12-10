@@ -132,7 +132,13 @@ Edit `terraform.tfvars`: your Coolify endpoint, server and project UUIDs,
 Infisical org id and the two identity ids, domains, and the B2 bucket name.
 `terraform.tfvars` is git-ignored — and holds no secret values either way.
 
-Then export the credentials:
+Then export the credentials.
+
+Environment variables live only for the current shell session — no plaintext
+file is created, and nothing lands in git or Terraform state.
+
+**Linux & macOS** — bash and zsh accept identical syntax (macOS ships zsh by
+default; the commands below work in both):
 
 ```bash
 export COOLIFY_TOKEN="***"
@@ -142,6 +148,31 @@ export INFISICAL_COOLIFY_CLIENT_SECRET="***"          # reader identity
 export B2_APPLICATION_KEY_ID="..."                    # root B2 key
 export B2_APPLICATION_KEY="***"
 ```
+
+**Windows (PowerShell):**
+
+```powershell
+$env:COOLIFY_TOKEN="***"
+$env:INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"
+$env:INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
+$env:INFISICAL_COOLIFY_CLIENT_SECRET="***"
+$env:B2_APPLICATION_KEY_ID="..."
+$env:B2_APPLICATION_KEY="***"
+```
+
+Notes:
+
+- Run Terraform in the **same terminal window** where you exported the
+  variables — exported values do not carry over to new windows.
+- To persist the Windows variables across sessions (stored in your user
+  profile — less private, your call):
+  `[Environment]::SetEnvironmentVariable("COOLIFY_TOKEN", "***", "User")`.
+  `cmd.exe` works too (`set COOLIFY_TOKEN=*** but PowerShell is
+  recommended.
+- Tip for bash/zsh: prefix each line with a space to keep it out of your
+  shell history (`HISTCONTROL=ignorespace`), or inject the values at runtime
+  with a secrets runner (e.g. `infisical run -- terraform apply`) so they
+  never sit in a shell at all.
 
 ## 6. Run Terraform
 
