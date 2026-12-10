@@ -1,0 +1,41 @@
+# Copy to terraform.tfvars. NEVER commit terraform.tfvars — it is git-ignored.
+#
+# Secrets are NOT set here. They live in Infisical and are read at plan time.
+
+# --- Coolify --------------------------------------------------------------
+# Prefer exporting COOLIFY_TOKEN in your shell (a token with read+write scope).
+# coolify_token    = "..."
+coolify_endpoint = "https://coolify.example.com/api/v1"
+
+# Server and project UUIDs come from the Coolify UI (see README, step 3).
+coolify_server_uuid = "REPLACE_ME"
+
+# Only set if the server has more than one Docker destination:
+# coolify_destination_uuid = ""
+
+project_uuid     = "REPLACE_ME" # Coolify project for the example services
+environment_name = "production"
+
+# --- Infisical ------------------------------------------------------------
+# The client ID is public; the secret belongs in the environment.
+# export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="..."
+infisical_host        = "https://app.infisical.com"
+infisical_client_id   = "REPLACE_ME"
+infisical_project_id  = "REPLACE_ME"
+infisical_env_slug    = "prod"
+infisical_folder_path = "/"
+
+# --- Domains --------------------------------------------------------------
+# Public hostnames, DNS-resolved to your server. Coolify/Traefik handle TLS.
+vault_domain  = "https://vault.example.com"
+museum_domain = "https://museum.example.com"
+photos_domain = "https://photos.example.com"
+locker_domain = "https://locker.example.com"
+
+# --- Backblaze B2 ---------------------------------------------------------
+# Opt-in: only set manage_b2_bucket = true if Terraform should create and
+# manage the bucket. Export B2_APPLICATION_KEY_ID / B2_APPLICATION_KEY then.
+manage_b2_bucket = false
+b2_bucket_name   = "your-backup-bucket"
+b2_bucket_region = "eu-central-003"
+b2_bucket_type   = "allPrivate"

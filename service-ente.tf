@@ -1,0 +1,137 @@
+# Ente Photos and Auth — example service
+#
+# Three containers: museum (API/auth), web (photos + locker UI), postgres.
+# Secret values come from Infisical; the compose file references them by name.
+
+resource "coolify_service" "ente" {
+  name        = "Ente Photos and Auth"
+  description = ""
+
+  server_uuid      = var.coolify_server_uuid
+  project_uuid     = var.project_uuid
+  environment_name = var.environment_name
+  destination_uuid = var.coolify_destination_uuid
+
+  connect_to_docker_network         = false
+  is_container_label_escape_enabled = true
+
+  # Ente stores user photos, so log redaction is disabled for this service in
+  # Coolify. Preserved as-is rather than silently "fixed".
+  redact_all_env_values_in_logs = false
+
+  instant_deploy = false
+
+  docker_compose_raw = <<-YAML
+    services:
+      museum:
+        image: 'ghcr.io/ente/server:latest'
+        pull_policy: always
+        ports:
+          - '8080'
+        dns:
+          - 8.8.8.8
+          - 1.1.1.1
+        environment:
+          - ENTE_DB_HOST=postgres
+          - ENTE_DB_PORT=5432
+          - ENTE_DB_NAME=ente_db
+          - 'ENTE_DB_USER=$${POSTGRES_USER:?}'
+          - 'ENTE_DB_PASSWORD=$${POSTGRES_PASSWORD:?}'
+          - ENTE_HTTP_USE_TLS=false
+          - ENTE_S3_ARE_LOCAL_BUCKETS=false
+          - ENTE_S3_USE_PATH_STYLE_URLS=true
+          - ENTE_S3_B2_EU_CEN_KEY=$${ENTE_S3_B2_EU_CEN_KEY:?}
+          - ENTE_S3_B2_EU_CEN_SECRET=$${ENTE_S3_B2_EU_CEN_SECRET:?}
+          - 'ENTE_S3_B2_EU_CEN_ENDPOINT=$${ENTE_S3_B2_EU_CEN_ENDPOINT:?}'
+          - ENTE_S3_B2_EU_CEN_REGION=$${ENTE_S3_B2_EU_CEN_REGION:?}
+          - ENTE_S3_B2_EU_CEN_BUCKET=$${ENTE_S3_B2_EU_CEN_BUCKET:?}
+          - ENTE_KEY_ENCRYPTION=$${ENTE_KEY_ENCRYPTION:?}
+          - ENTE_KEY_HASH=$${ENTE_KEY_HASH:?}
+          - ENTE_JWT_SECRET=$${ENTE_JWT_SECRET:?}
+          - ENTE_INTERNAL_DISABLE_REGISTRATION=$${ENTE_INTERNAL_DISABLE_REGISTRATION:?}
+        depends_on:
+          postgres:
+            condition: service_healthy
+        healthcheck:
+          test:
+            - CMD
+            - wget
+            - '--spider'
+            - 'http://127.0.0.1:8080/ping'
+          interval: 30s
+          timeout: 10s
+          retries: 3
+        volumes:
+          - 'museum-data:/data'
+      web:
+        image: 'ghcr.io/ente/web:latest'
+        pull_policy: always
+        ports:
+          - '3000'
+          - '3009'
+        expose:
+          - '3000'
+          - '3009'
+        environment:
+          - 'ENTE_API_ORIGIN=${var.museum_domain}'
+        healthcheck:
+          test:
+            - CMD
+            - curl
+            - '--fail'
+            - 'http://localhost:3000'
+          interval: 30s
+          timeout: 10s
+          retries: 3
+      postgres:
+        image: 'postgres:15-alpine'
+        environment:
+          - 'POSTGRES_USER=$${POSTGRES_USER:?}'
+          - 'POSTGRES_PASSWORD=$${POSTGRES_PASSWORD:?}'
+          - POSTGRES_DB=ente_db
+        volumes:
+          - 'postgres-data:/var/lib/postgresql/data'
+        healthcheck:
+          test:
+            - CMD-SHELL
+            - 'pg_isready -U ente -d ente_db'
+          interval: 10s
+          timeout: 5s
+          retries: 5
+  YAML
+
+  urls = [
+    {
+      name = "museum"
+      url  = var.museum_domain
+    },
+    {
+      name = "web"
+      url  = "${var.photos_domain},${var.locker_domain}"
+    },
+  ]
+}
+
+resource "coolify_environment_variable" "ente" {
+  for_each = {
+    POSTGRES_USER                      = { value = local.secrets["POSTGRES_USER"], shown_once = false }
+    POSTGRES_PASSWORD                  = { value = local.secrets["POSTGRES_PASSWORD"], shown_once = true }
+    ENTE_JWT_SECRET                    = { value = local.secrets["ENTE_JWT_SECRET"], shown_once = true }
+    ENTE_KEY_ENCRYPTION                = { value = local.secrets["ENTE_KEY_ENCRYPTION"], shown_once = true }
+    ENTE_KEY_HASH                      = { value = local.secrets["ENTE_KEY_HASH"], shown_once = true }
+    ENTE_S3_B2_EU_CEN_KEY              = { value = local.secrets["ENTE_S3_B2_EU_CEN_KEY"], shown_once = true }
+    ENTE_S3_B2_EU_CEN_SECRET           = { value = local.secrets["ENTE_S3_B2_EU_CEN_SECRET"], shown_once = true }
+    ENTE_S3_B2_EU_CEN_ENDPOINT         = { value = local.secrets["ENTE_S3_B2_EU_CEN_ENDPOINT"], shown_once = false }
+    ENTE_S3_B2_EU_CEN_REGION           = { value = local.secrets["ENTE_S3_B2_EU_CEN_REGION"], shown_once = false }
+    ENTE_S3_B2_EU_CEN_BUCKET           = { value = local.secrets["ENTE_S3_B2_EU_CEN_BUCKET"], shown_once = false }
+    ENTE_INTERNAL_DISABLE_REGISTRATION = { value = local.secrets["ENTE_INTERNAL_DISABLE_REGISTRATION"], shown_once = false }
+  }
+
+  key          = each.key
+  value        = each.value.value
+  service_uuid = coolify_service.ente.uuid
+
+  is_literal    = false
+  is_multiline  = false
+  is_shown_once = each.value.shown_once
+}

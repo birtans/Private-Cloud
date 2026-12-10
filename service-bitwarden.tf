@@ -1,0 +1,66 @@
+# Bitwarden (Vaultwarden) — example service
+#
+# Vaultwarden is a Bitwarden-compatible server. This block shows the basic
+# pattern: a compose service plus one secret (ADMIN_TOKEN) from Infisical.
+
+resource "coolify_service" "bitwarden" {
+  name        = "Bitwarden"
+  description = ""
+
+  server_uuid      = var.coolify_server_uuid
+  project_uuid     = var.project_uuid
+  environment_name = var.environment_name
+  destination_uuid = var.coolify_destination_uuid
+
+  connect_to_docker_network         = false
+  redact_all_env_values_in_logs     = true
+  is_container_label_escape_enabled = true
+
+  instant_deploy = false
+
+  docker_compose_raw = <<-YAML
+    services:
+      vaultwarden:
+        image: 'vaultwarden/server:latest'
+        restart: unless-stopped
+        expose:
+          - '80'
+        volumes:
+          - 'vaultwarden-data:/data'
+        environment:
+          DOMAIN: '${var.vault_domain}'
+          DATABASE_URL: 'sqlite:///data/db.sqlite3'
+          ROCKET_PORT: '80'
+          SIGNUPS_ALLOWED: 'true'
+          INVITATIONS_ALLOWED: 'true'
+          SIGNUPS_VERIFY: 'true'
+          ADMIN_TOKEN: '$${ADMIN_TOKEN}'
+          PUSH_ENABLED: 'false'
+          SHOW_PASSWORD_HINT: 'false'
+          EXTENDED_LOGGING: 'true'
+          LOG_LEVEL: warn
+    volumes:
+      vaultwarden-data: null
+  YAML
+
+  urls = [
+    {
+      name = "vaultwarden"
+      url  = var.vault_domain
+    },
+  ]
+}
+
+resource "coolify_environment_variable" "bitwarden" {
+  for_each = {
+    ADMIN_TOKEN = { value = local.secrets["ADMIN_TOKEN"] }
+  }
+
+  key          = each.key
+  value        = each.value.value
+  service_uuid = coolify_service.bitwarden.uuid
+
+  is_literal    = false
+  is_multiline  = false
+  is_shown_once = true
+}
