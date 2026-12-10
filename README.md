@@ -1,29 +1,31 @@
 # Coolify Terraform — self-hosted services with Infisical secrets
 
-Terraform configuration for running self-hosted services on
+One Terraform execution provisions the whole setup on
 [Coolify](https://coolify.io), with **all secret values sourced from
-[Infisical](https://infisical.com)** and an optional
-[Backblaze B2](https://www.backblaze.com/cloud-storage) bucket.
+[Infisical](https://infisical.com)** and photos stored in
+[Backblaze B2](https://www.backblaze.com/cloud-storage):
 
-This repository is a worked example. It declares two compose-based Coolify
-services — **Vaultwarden** (a Bitwarden-compatible password vault) and
-**Ente** (self-hosted photo backup) — wires their environment variables to
-Infisical secrets, and can optionally manage a B2 bucket. Everything is
-generic: no servers, domains, or credentials are baked in.
+- **Coolify services** — Vaultwarden (Bitwarden-compatible password vault)
+  and Ente (self-hosted photo backup) as compose-based `coolify_service`
+  resources.
+- **Infisical** — one project per service family (Ente, Bitwarden), created
+  by Terraform. **Secrets missing from Infisical are generated automatically**
+  (Ente key encryption/hash, JWT secret, database password, Vaultwarden admin
+  token, the B2 key pair) and stored write-only. **Secrets you set yourself
+  are never overwritten** — the stack only fills gaps.
+- **Backblaze B2** — the photos bucket and a bucket-scoped application key
+  for Ente, created by Terraform.
+- **Coolify ↔ Infisical integration** — services consume secrets as
+  `{{vault.KEY}}` environment references that Coolify resolves from Infisical
+  at deploy time. Secret values never live in Terraform state as literals.
 
-What you get:
-
-- Services described as code (`coolify_service` resources with
-  docker-compose blocks).
-- One source of truth for secrets (Infisical); nothing secret is committed.
-- A guard that fails `terraform plan` when a required secret key is missing,
-  so a container never starts with an empty password.
-- Optional Backblaze B2 bucket management.
+Everything here is generic: no servers, domains, or credentials are baked in.
 
 ## 1. Install Terraform
 
-Terraform **>= 1.6** is required. Install it for your platform following the
-official instructions: <https://developer.hashicorp.com/terraform/downloads>.
+Terraform **>= 1.11** is required (the stack uses write-only secret
+arguments). Install it for your platform following the official instructions:
+<https://developer.hashicorp.com/terraform/downloads>.
 
 Verify:
 
@@ -45,6 +47,9 @@ The installer prints the next steps when it finishes — follow them. For
 requirements, supported operating systems, and troubleshooting, see the
 official guide: <https://coolify.io/docs/start-with-self-hosted>.
 
+Coolify **>= v4.6.0** is required for the secret-manager integration (the
+stack was verified against 4.7.x).
+
 ## 3. Create accounts and credentials
 
 ### 3.1 Coolify — admin account and API token
@@ -62,43 +67,59 @@ official guide: <https://coolify.io/docs/start-with-self-hosted>.
 
 > **Token scoping caveat:** API tokens limited to specific projects,
 > environments, or resources cannot use instance-level endpoints (for example
-> the S3 storage destinations used for backups). If you plan to manage
-> backup destinations or other instance-wide settings, use a token without
-> resource restrictions.
+> integration tokens and S3 storage destinations). Use a token without
+> resource restrictions, or those calls fail with 403.
 
-### 3.2 Infisical — project and machine identity
+### 3.2 Infisical — bootstrap machine identity
 
-Infisical holds every secret value this configuration reads.
+Infisical holds every secret value. Terraform needs one machine identity to
+authenticate with — it cannot create the identity it authenticates with, so
+this one is manual:
 
-1. Create an account at <https://app.infisical.com> (or self-host Infisical
-   and set `infisical_host` accordingly).
-2. Create a project for this stack and an environment (e.g. `prod`).
-3. Create the secret keys listed in
-   [Required secret keys](#required-secret-keys) below, in the folder that
-   `infisical_folder_path` points at (default `/`).
-4. Create a **Universal Auth machine identity** and give it read access to
-   the project/environment. Terraform authenticates with its **Client ID**
-   and **Client Secret**; export them as
+1. Create an account at <https://app.infisical.com> (or self-host and set
+   `infisical_host`).
+2. Create a **machine identity** with Universal Auth enabled and
+   org-level rights to create projects and manage secrets (org admin is the
+   simple choice for the bootstrap).
+3. Note the **Client ID** and **Client Secret**; export them as
    `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` /
-   `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. The client ID is not secret;
-   the secret belongs in the environment, never in this repository.
+   `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. The projects, environments, and
+   secrets themselves are created by Terraform — you don't need to pre-create
+   anything.
 
-### 3.3 Backblaze B2 — optional
+### 3.3 Infisical — Coolify reader identity
 
-Only needed if you set `manage_b2_bucket = true`, or if you want a B2 bucket
-for a service to upload to (Ente in this example uses one for photos).
+Coolify resolves `{{vault.KEY}}` references at deploy time using its own
+identity. Create a second machine identity for it:
 
-1. Create an account at <https://www.backblaze.com/> and a bucket.
-2. Create an **application key** under the account's App Access Keys.
-3. Export `B2_APPLICATION_KEY_ID` and `B2_APPLICATION_KEY`.
+1. Org role **no-access** (project access is granted by Terraform afterwards
+   with the `viewer` role — this identity can only read secrets).
+2. Universal Auth enabled; generate a **client secret**.
+3. Note the **identity ID**, **client ID**, and **client secret**. The first
+   two go in `terraform.tfvars`; the secret is exported as
+   `INFISICAL_COOLIFY_CLIENT_SECRET`.
+
+This identity is manual on purpose: the Coolify provider validates the client
+id at plan time, and a Terraform-created identity would still be unknown on
+the first plan.
+
+### 3.4 Backblaze B2 — account and root key
+
+1. Create an account and note your account/region details.
+2. Create a **root application key** with the capabilities bucket and key
+   management need (`listBuckets`, `readBucketInfo`, `writeBucketInfo`,
+   `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`). Export it as
+   `B2_APPLICATION_KEY_ID` / `B2_APPLICATION_KEY`.
+3. This root key is a long-lived provider credential — keep it safe, and
+   never use the master key. The **bucket-scoped key Ente actually uses is
+   created by Terraform** and stored in Infisical.
 
 ## 4. Point DNS at your server
 
 Create DNS records (A/AAAA) for the Coolify instance domain and for each
 service hostname you will use (`vault_domain`, `museum_domain`,
-`photos_domain`, `locker_domain` in the example). Coolify's Traefik proxy
-obtains TLS certificates automatically once the hostnames resolve to the
-server.
+`photos_domain`, `locker_domain`). Coolify's Traefik proxy obtains TLS
+certificates automatically once the hostnames resolve to the server.
 
 ## 5. Configure this repository
 
@@ -108,17 +129,17 @@ cp terraform.tfvars.example terraform.tfvars
 ```
 
 Edit `terraform.tfvars`: your Coolify endpoint, server and project UUIDs,
-domains, and Infisical settings. `terraform.tfvars` is git-ignored — it holds
-no secrets either way, but keep it that way.
+Infisical org id and the two identity ids, domains, and the B2 bucket name.
+`terraform.tfvars` is git-ignored — and holds no secret values either way.
 
 Then export the credentials:
 
 ```bash
-export COOLIFY_TOKEN="***"                        # read + write scope
-export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"   # from Infisical
+export COOLIFY_TOKEN="***"
+export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"      # bootstrap identity
 export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
-# Only if manage_b2_bucket = true:
-export B2_APPLICATION_KEY_ID="..."
+export INFISICAL_COOLIFY_CLIENT_SECRET="***"          # reader identity
+export B2_APPLICATION_KEY_ID="..."                    # root B2 key
 export B2_APPLICATION_KEY="***"
 ```
 
@@ -126,65 +147,87 @@ export B2_APPLICATION_KEY="***"
 
 ```bash
 terraform init
-terraform plan
+terraform plan    # the secrets_to_generate output lists what will be created
 terraform apply
 ```
 
-If some Infisical keys are not filled in yet, `terraform plan` fails with
-the list of missing keys. Either add them to Infisical first, or set
-`seed_missing_secrets = true` to stand the stack up with an obvious
-`SET_ME_IN_INFISICAL` placeholder and fill values in afterwards — adding the
-real value to Infisical takes precedence on the next run. The
-`mocked_secret_keys` output lists which keys are still on placeholders.
+The first run creates: both Infisical projects (+ `prod` environment and root
+folder), the B2 bucket and its application key, the missing secrets, the
+access grant for the reader identity, the Coolify integration token, both
+services, and their environment variables.
 
-## Required secret keys
+**Every run after that is safe.** Keys that exist in Infisical — whether you
+created them or a previous run generated them — are skipped and never
+overwritten. Rotation is deliberate: change a value in Infisical, or delete
+the key and let the stack regenerate it.
 
-Create exactly these keys in Infisical (names must match; values are yours):
+## What gets generated (and what stays yours)
 
-| Service    | Keys                                                                                                                                                                                                                                     |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------                 |
-| Vaultwarden | `ADMIN_TOKEN` (Web UI → Admin → generation token)                                                                                                                                                                                        |
-| Ente         | `POSTGRES_USER`, `POSTGRES_PASSWORD`, `ENTE_JWT_SECRET`, `ENTE_KEY_ENCRYPTION`, `ENTE_KEY_HASH`, `ENTE_INTERNAL_DISABLE_REGISTRATION`, and the `ENTE_S3_B2_EU_CEN_*` set (`_KEY`, `_SECRET`, `_ENDPOINT`, `_REGION`, `_BUCKET`) for the B2 bucket Ente uploads photos to. |
+| Infisical project | Keys generated when missing |
+| --- | --- |
+| Ente | `POSTGRES_PASSWORD`, `ENTE_JWT_SECRET`, `ENTE_KEY_ENCRYPTION`, `ENTE_KEY_HASH`, `ENTE_S3_B2_EU_CEN_KEY`, `ENTE_S3_B2_EU_CEN_SECRET` |
+| Bitwarden | `ADMIN_TOKEN` |
 
-See the Ente documentation for how to generate the encryption key, key
-hash, and JWT secret; the compose file only consumes them.
+- Ente's key formats replicate Ente's official generator
+  (`server/tools/gen-random-keys`): `ENTE_KEY_ENCRYPTION` = 32 random bytes
+  standard base64, `ENTE_KEY_HASH` = 64 random bytes standard base64,
+  `ENTE_JWT_SECRET` = 32 random bytes URL-safe base64.
+- `POSTGRES_USER` is fixed (`ente`) — it is not a secret, and the compose
+  healthcheck expects a known user.
+- The B2 key pair is treated as a unit: if either half is missing, a new
+  application key is created and the missing half written from it. If you add
+  one half by hand, add the other too.
 
 ## How secrets are handled
 
-The design goal is simple: **the repo describes wiring, Infisical holds values.**
+The design goal: **the repo describes wiring, Infisical holds values.**
 
 ```
-   Infisical  ──(read at plan time)──▶  Terraform  ──(write)──▶  Coolify
-   secret values                        HCL                    env vars
+   Infisical  ──(generate-if-missing, write-only)──▶  Terraform
+        ▲                                                   │
+        │                                    Coolify resolves {{vault.KEY}}
+        └──────────────  Coolify (deploy time)  ◀───────────┘ at deploy
 ```
 
-- `secrets.tf` reads one folder from Infisical and exposes it as `local.secrets`.
-- Each service references keys by name, e.g. `local.secrets["ADMIN_TOKEN"]`.
-- The compose strings only ever contain `${VAR}` references, never values.
-- A `terraform_data` precondition fails the plan if any expected key is
-  missing, so a container never starts with an empty password.
-- Values are marked sensitive and flow into `coolify_environment_variable`,
-  which the provider treats as sensitive too.
+- Secrets are written through `infisical_secret.value_wo` (write-only,
+  Terraform ≥ 1.11), so the Infisical resources keep no copy in state.
+- Coolify env vars hold `{{vault.KEY}}` references, resolved at deploy time —
+  the values never enter Terraform or Coolify as Terraform-managed literals.
 
-### Compose escaping
+### What still lands in state (provider limitations)
 
-In the heredoc compose blocks, `$${VAR}` produces a literal `${VAR}` that
-Coolify substitutes from the service's environment variables at deploy time,
-while `${var.domain}` interpolates through Terraform. Coolify also injects
-its own `COOLIFY_*` variables and Traefik labels at deploy time — never
-hand-write those into a compose block.
+Verified against the providers used here on 2026-12-10:
+
+- `random_bytes` / `random_password` results for generated values,
+- `b2_application_key.application_key` (B2 provider: no write-only support),
+- the reader identity's client secret (Infisical provider: no write-only),
+- `coolify_integration_token.token` (Coolify provider: no write-only).
+
+Protect the state file accordingly; move it to an encrypted remote backend
+when you set one up. Every application secret value is otherwise absent from
+state.
+
+### Coolify encrypts at rest — back up APP_KEY
+
+Coolify encrypts environment values and integration secrets before storing
+them in its database, using the `APP_KEY` in `/data/coolify/source/.env`. A
+Coolify database backup does **not** include the environment file: save
+`APP_KEY` separately in a password manager or another secure location.
+Without the matching key, a restored database cannot decrypt anything.
 
 ## Repository layout
 
 ```
 .
-├── versions.tf              # Terraform + provider version constraints
-├── providers.tf             # Coolify, Infisical, B2 provider wiring
-├── variables.tf             # Inputs (ids, domains, bucket settings)
-├── secrets.tf               # Infisical data source + required-key guard
-├── service-bitwarden.tf     # coolify_service + env vars
-├── service-ente.tf          # coolify_service + env vars
-├── b2.tf                    # Optional B2 bucket (opt-in)
+├── versions.tf              # Terraform >= 1.11 + provider constraints
+├── providers.tf             # coolify / infisical / b2 / random wiring
+├── variables.tf             # ids, domains, B2 + Ente settings (no secrets)
+├── infisical.tf             # projects, environments, folders, access grants
+├── secrets.tf               # generate-if-missing + write-only storage
+├── b2.tf                    # the Ente bucket (+ endpoint local)
+├── coolify-integration.tf   # integration token + per-service sources
+├── service-bitwarden.tf     # Vaultwarden compose + env wiring
+├── service-ente.tf          # Ente compose + env wiring
 ├── outputs.tf
 ├── terraform.tfvars.example
 └── .gitignore
@@ -198,9 +241,10 @@ adds indirection, and it also trips a provider bug (see Caveats).
 
 | Provider | Source | Why |
 | --- | --- | --- |
-| Coolify | `coolify-terraform/coolify` `~> 0.1` | Only provider with real service support: `urls`, service flags, per-variable env resources. |
-| Infisical | `Infisical/infisical` `~> 0.20` | Official. `infisical_secrets` data source. |
-| Backblaze B2 | `Backblaze/b2` `~> 0.14` | Official. Manages buckets/key scopes, not object data. |
+| Coolify | `coolify-terraform/coolify` `~> 0.1` | Only provider with real service support: `urls`, service flags, per-variable env resources, secret-manager integration. |
+| Infisical | `Infisical/infisical` `~> 0.20` | Official. Projects, identities, and write-only secrets. |
+| Backblaze B2 | `Backblaze/b2` `~> 0.14` | Official. Buckets and application keys. |
+| Random | `hashicorp/random` `~> 3.7` | Generates the missing secret values. |
 
 ## Caveats
 
@@ -216,8 +260,27 @@ adds indirection, and it also trips a provider bug (see Caveats).
    is `false` on the Ente example because the stack handles photo data and the
    operators chose visible logs; weigh that trade-off per service — especially
    anywhere credentials or personal data flow through environment variables.
-4. **B2 bucket is opt-in** (`manage_b2_bucket = false`). If the bucket already
-   exists, leave the flag off; turning it on makes Terraform own it, including
-   its lifecycle and deletion policy.
+4. **`terraform validate` shows two bogus errors** on
+   `coolify_integration_token` ("Missing secret-manager URL" / "Missing
+   Infisical client id"). `validate` does not load variable values, so the
+   provider's plan-time check sees them as unknown. With real tfvars values
+   `terraform plan` is unaffected — verified by substituting literals
+   (validate passes clean).
 5. **Provider maturity.** `coolify-terraform/coolify` is at `0.1.x` with very
    frequent releases. Read the changelog before bumping.
+6. **Compose escaping.** `$${VAR}` in the heredocs produces a literal `${VAR}`
+   that Coolify substitutes from the service env vars at deploy time, while
+   `${var.x}` interpolates through Terraform. Never hand-write `COOLIFY_*`
+   variables or Traefik labels — Coolify injects those at deploy time.
+
+## Verification performed
+
+- `terraform init` (all four providers resolved and locked)
+- `terraform fmt -recursive` — clean
+- `terraform validate` — passes except the two known artifacts of caveat 4
+  (confirmed clean with literal substitutions)
+- Ente key generation matched against `ente/ente`
+  `server/tools/gen-random-keys/main.go` (lengths + encodings)
+- Coolify integration fields matched against Coolify's secret-manager docs
+  (Infisical Cloud base URL `https://app.infisical.com`, client id/secret,
+  `secrets` capability)

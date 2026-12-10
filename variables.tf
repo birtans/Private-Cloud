@@ -3,7 +3,7 @@
 # ---------------------------------------------------------------------------
 
 variable "coolify_endpoint" {
-  description = "Coolify API endpoint, including the /api/v1 suffix. Example: https://coolify.example.com/api/v1"
+  description = "Coolify API endpoint, including the /api/v1 suffix."
   type        = string
 
   validation {
@@ -13,96 +13,91 @@ variable "coolify_endpoint" {
 }
 
 variable "coolify_token" {
-  description = "Coolify API token. Prefer the COOLIFY_TOKEN environment variable."
+  description = "Coolify API token (read+write, not scoped to projects/resources). Prefer the COOLIFY_TOKEN environment variable."
   type        = string
   sensitive   = true
   default     = null
 }
-
-# ---------------------------------------------------------------------------
-# Infisical (secret source of truth)
-# ---------------------------------------------------------------------------
-
-variable "infisical_host" {
-  description = "Infisical instance URL."
-  type        = string
-  default     = "https://app.infisical.com"
-}
-
-variable "infisical_client_id" {
-  description = "Infisical machine identity client ID. Safe to commit."
-  type        = string
-  default     = ""
-}
-
-variable "infisical_client_secret" {
-  description = "Infisical machine identity client secret. Prefer the environment variable."
-  type        = string
-  sensitive   = true
-  default     = null
-}
-
-variable "infisical_project_id" {
-  description = "Infisical project (workspace) ID that holds the secrets for these services."
-  type        = string
-}
-
-variable "infisical_env_slug" {
-  description = "Infisical environment slug to read secrets from."
-  type        = string
-  default     = "prod"
-}
-
-variable "infisical_folder_path" {
-  description = "Infisical folder path holding this stack's secrets."
-  type        = string
-  default     = "/"
-}
-
-variable "seed_missing_secrets" {
-  description = <<-EOT
-    When true, keys missing from Infisical fall back to an obvious placeholder
-    instead of failing the plan, so a fresh environment can be stood up first and
-    filled in afterwards. Adding the real value to Infisical takes precedence on
-    the next run; nothing you set is ever overwritten. Leave false to require
-    every key up front.
-  EOT
-  type        = bool
-  default     = false
-}
-
-# ---------------------------------------------------------------------------
-# Coolify platform identifiers
-# ---------------------------------------------------------------------------
 
 variable "coolify_server_uuid" {
-  description = "UUID of the Coolify server the services are deployed to. Find it in the Coolify UI (Servers → your server → settings)."
+  description = "UUID of the Coolify server the services are deployed to."
   type        = string
+}
+
+variable "coolify_project_uuid" {
+  description = "UUID of the Coolify project the services are deployed to."
+  type        = string
+}
+
+variable "environment_name" {
+  description = "Coolify environment name inside the project."
+  type        = string
+  default     = "production"
 }
 
 variable "coolify_destination_uuid" {
   description = <<-EOT
     UUID of the Docker destination on the target server. Only needed when the
-    server has more than one destination. Import cannot recover this value, so
-    it is left empty by default.
+    server has more than one destination. Leave null otherwise; a wrong value
+    forces replacement.
   EOT
   type        = string
   default     = null
 }
 
-variable "project_uuid" {
-  description = "UUID of the Coolify project the example services are deployed to."
+# ---------------------------------------------------------------------------
+# Infisical
+# ---------------------------------------------------------------------------
+
+variable "infisical_host" {
+  description = "Infisical instance URL. Infisical Cloud: https://app.infisical.com. This is also the base URL Coolify uses for the secret-manager integration."
+  type        = string
+  default     = "https://app.infisical.com"
+}
+
+variable "infisical_client_id" {
+  description = "Bootstrap machine identity client ID. Prefer the INFISICAL_UNIVERSAL_AUTH_CLIENT_ID environment variable."
+  type        = string
+  default     = ""
+}
+
+variable "infisical_client_secret" {
+  description = "Bootstrap machine identity client secret. Prefer the INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET environment variable."
+  type        = string
+  sensitive   = true
+  default     = null
+}
+
+variable "infisical_org_id" {
+  description = "Infisical organization ID (visible in the org settings URL)."
   type        = string
 }
 
-variable "environment_name" {
-  description = "Coolify environment name inside both projects."
+variable "infisical_env_slug" {
+  description = "Environment slug created in both projects and read/written by this stack."
   type        = string
-  default     = "production"
+  default     = "prod"
+}
+
+variable "infisical_coolify_client_identity_id" {
+  description = "Identity ID of the manually created Coolify reader identity (README step 3)."
+  type        = string
+}
+
+variable "infisical_coolify_client_id" {
+  description = "Client ID of the Coolify reader identity's Universal Auth client secret."
+  type        = string
+}
+
+variable "infisical_coolify_client_secret" {
+  description = "Client secret of the Coolify reader identity. Prefer the INFISICAL_COOLIFY_CLIENT_SECRET environment variable."
+  type        = string
+  sensitive   = true
+  default     = null
 }
 
 # ---------------------------------------------------------------------------
-# Domains
+# Domains (DNS-resolved to the Coolify server; Traefik handles TLS)
 # ---------------------------------------------------------------------------
 
 variable "vault_domain" {
@@ -130,34 +125,32 @@ variable "locker_domain" {
 # ---------------------------------------------------------------------------
 
 variable "b2_bucket_name" {
-  description = "Backblaze B2 bucket name. Only used when manage_b2_bucket = true."
+  description = "Name of the B2 bucket Ente uploads photos to. Must be globally unique in B2."
   type        = string
-  default     = "your-backup-bucket"
 }
 
 variable "b2_bucket_region" {
-  description = "B2 bucket region, e.g. eu-central-003."
+  description = "B2 bucket region, e.g. eu-central-003. The S3 endpoint is derived from it."
   type        = string
   default     = "eu-central-003"
 }
 
-variable "b2_bucket_type" {
-  description = "B2 bucket type: allPrivate or allPublic."
-  type        = string
-  default     = "allPrivate"
+# ---------------------------------------------------------------------------
+# Ente settings (non-secret)
+# ---------------------------------------------------------------------------
 
-  validation {
-    condition     = contains(["allPrivate", "allPublic"], var.b2_bucket_type)
-    error_message = "bucket_type must be allPrivate or allPublic."
-  }
+variable "ente_db_user" {
+  description = <<-EOT
+    Postgres user for Ente. Fixed on purpose: it is not a secret, and the
+    compose healthcheck (pg_isready) expects a known user. The password is
+    generated and stored in Infisical.
+  EOT
+  type        = string
+  default     = "ente"
 }
 
-variable "manage_b2_bucket" {
-  description = <<-EOT
-    Whether Terraform manages the B2 bucket. Set false if the bucket already
-    exists and you only want the Coolify side described (avoids a plan that
-    tries to create it).
-  EOT
+variable "ente_disable_registration" {
+  description = "Whether new Ente registrations are disabled."
   type        = bool
-  default     = false
+  default     = true
 }

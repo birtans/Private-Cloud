@@ -1,41 +1,45 @@
 # Copy to terraform.tfvars. NEVER commit terraform.tfvars — it is git-ignored.
 #
-# Secrets are NOT set here. They live in Infisical and are read at plan time.
+# This file holds ids, endpoints, domains and flags — NOT secret values.
+# Secret values live in Infisical (generated here when missing, preserved
+# when you set them yourself). Credentials go in environment variables:
+#
+#   export COOLIFY_TOKEN="***"                        # read+write, unscoped
+#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"    # bootstrap identity
+#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
+#   export INFISICAL_COOLIFY_CLIENT_SECRET="***"       # reader identity
+#   export B2_APPLICATION_KEY_ID="..."                # root B2 key
+#   export B2_APPLICATION_KEY="***"
 
-# --- Coolify --------------------------------------------------------------
-# Prefer exporting COOLIFY_TOKEN in your shell (a token with read+write scope).
-# coolify_token    = "..."
-coolify_endpoint = "https://coolify.example.com/api/v1"
-
-# Server and project UUIDs come from the Coolify UI (see README, step 3).
-coolify_server_uuid = "REPLACE_ME"
+# --- Coolify ---------------------------------------------------------------
+coolify_endpoint     = "https://coolify.example.com/api/v1"
+coolify_server_uuid  = "REPLACE_ME"
+coolify_project_uuid = "REPLACE_ME"
+environment_name     = "production"
 
 # Only set if the server has more than one Docker destination:
 # coolify_destination_uuid = ""
 
-project_uuid     = "REPLACE_ME" # Coolify project for the example services
-environment_name = "production"
+# --- Infisical -------------------------------------------------------------
+infisical_host      = "https://app.infisical.com"
+infisical_org_id    = "REPLACE_ME"
+infisical_client_id = "REPLACE_ME" # bootstrap machine identity (created manually)
+infisical_env_slug  = "prod"
 
-# --- Infisical ------------------------------------------------------------
-# The client ID is public; the secret belongs in the environment.
-# export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="..."
-infisical_host        = "https://app.infisical.com"
-infisical_client_id   = "REPLACE_ME"
-infisical_project_id  = "REPLACE_ME"
-infisical_env_slug    = "prod"
-infisical_folder_path = "/"
+# Coolify's secret-reader identity (created manually — see README):
+infisical_coolify_client_identity_id = "REPLACE_ME"
+infisical_coolify_client_id          = "REPLACE_ME"
 
-# --- Domains --------------------------------------------------------------
-# Public hostnames, DNS-resolved to your server. Coolify/Traefik handle TLS.
+# --- Domains ----------------------------------------------------------------
 vault_domain  = "https://vault.example.com"
 museum_domain = "https://museum.example.com"
 photos_domain = "https://photos.example.com"
 locker_domain = "https://locker.example.com"
 
-# --- Backblaze B2 ---------------------------------------------------------
-# Opt-in: only set manage_b2_bucket = true if Terraform should create and
-# manage the bucket. Export B2_APPLICATION_KEY_ID / B2_APPLICATION_KEY then.
-manage_b2_bucket = false
-b2_bucket_name   = "your-backup-bucket"
+# --- Backblaze B2 -----------------------------------------------------------
+b2_bucket_name   = "your-ente-photos-bucket"
 b2_bucket_region = "eu-central-003"
-b2_bucket_type   = "allPrivate"
+
+# --- Ente (non-secret settings) ----------------------------------------------
+ente_db_user              = "ente"
+ente_disable_registration = true

@@ -1,5 +1,6 @@
 terraform {
-  required_version = ">= 1.6.0"
+  # value_wo (write-only secret values) requires Terraform >= 1.11.
+  required_version = ">= 1.11.0"
 
   required_providers {
     coolify = {
@@ -15,6 +16,11 @@ terraform {
     b2 = {
       source  = "Backblaze/b2"
       version = "~> 0.14"
+    }
+
+    random = {
+      source  = "hashicorp/random"
+      version = "~> 3.7"
     }
   }
 }

@@ -1,14 +1,15 @@
 # Bitwarden (Vaultwarden) — example service
 #
-# Vaultwarden is a Bitwarden-compatible server. This block shows the basic
-# pattern: a compose service plus one secret (ADMIN_TOKEN) from Infisical.
+# Vaultwarden is a Bitwarden-compatible server. ADMIN_TOKEN is generated into
+# Infisical (if missing) and consumed here as a {{vault.ADMIN_TOKEN}}
+# reference — the value never passes through Terraform state.
 
 resource "coolify_service" "bitwarden" {
   name        = "Bitwarden"
   description = ""
 
   server_uuid      = var.coolify_server_uuid
-  project_uuid     = var.project_uuid
+  project_uuid     = var.coolify_project_uuid
   environment_name = var.environment_name
   destination_uuid = var.coolify_destination_uuid
 
@@ -53,7 +54,7 @@ resource "coolify_service" "bitwarden" {
 
 resource "coolify_environment_variable" "bitwarden" {
   for_each = {
-    ADMIN_TOKEN = { value = local.secrets["ADMIN_TOKEN"] }
+    ADMIN_TOKEN = { value = "{{vault.ADMIN_TOKEN}}" }
   }
 
   key          = each.key
@@ -63,4 +64,6 @@ resource "coolify_environment_variable" "bitwarden" {
   is_literal    = false
   is_multiline  = false
   is_shown_once = true
+
+  depends_on = [coolify_secret_manager_source.bitwarden]
 }

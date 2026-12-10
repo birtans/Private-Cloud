@@ -1,13 +1,12 @@
 # ===========================================================================
-# Coolify — manages the services themselves (compose, domains, flags).
-# ===========================================================================
+# Coolify — services + the Infisical secret-manager integration.
 #
 # Credentials come from the environment, never from this file:
 #
-#   export COOLIFY_TOKEN="<token with read:sensitive>"
-#
-# The endpoint is not sensitive and is spelled out here so the repo is
-# self-documenting.
+#   export COOLIFY_TOKEN="<token with read+write, NOT scoped to
+#                          projects/resources — integration tokens live at
+#                          instance level and scoped tokens get 403>"
+# ===========================================================================
 
 provider "coolify" {
   endpoint = var.coolify_endpoint
@@ -15,17 +14,16 @@ provider "coolify" {
 }
 
 # ===========================================================================
-# Infisical — the source of truth for secret VALUES.
+# Infisical — secret source of truth.
+#
+# The provider authenticates with the BOOTSTRAP machine identity, which is
+# created manually once (see README, step 2). Everything else in Infisical
+# (projects, environments, the Coolify reader identity, secrets) is managed
+# by this configuration.
+#
+#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="<bootstrap identity client id>"
+#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
 # ===========================================================================
-#
-# Terraform reads secrets from Infisical at plan/apply time and writes them to
-# Coolify. No secret ever appears in this repository.
-#
-#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="<machine identity id>"
-#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="<machine identity secret>"
-#
-# The machine identity needs read access to the project/environment below.
-# It is safe to commit the client ID; the secret stays in the environment.
 
 provider "infisical" {
   host = var.infisical_host
@@ -39,13 +37,20 @@ provider "infisical" {
 }
 
 # ===========================================================================
-# Backblaze B2 — bucket definitions only.
+# Backblaze B2 — buckets and bucket-scoped application keys.
+#
+#   export B2_APPLICATION_KEY_ID="<root bootstrap application key id>"
+#   export B2_APPLICATION_KEY="***"
+#
+# The root key is a long-lived provider credential. Use a dedicated
+# application key with the capabilities bucket/key management needs; never
+# the master key.
 # ===========================================================================
-#
-#   export B2_APPLICATION_KEY_ID="<key id>"
-#   export B2_APPLICATION_KEY="<key>"
-#
-# Keys appear here as credential *references* (variable names), never values.
-# The values live in Infisical like every other secret.
 
 provider "b2" {}
+
+# ===========================================================================
+# Random — generates the secret values that are missing from Infisical.
+# ===========================================================================
+
+provider "random" {}

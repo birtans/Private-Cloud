@@ -1,22 +1,26 @@
 # Ente Photos and Auth — example service
 #
 # Three containers: museum (API/auth), web (photos + locker UI), postgres.
-# Secret values come from Infisical; the compose file references them by name.
+#
+# Secret values (DB password, JWT secret, key encryption/hash, B2 key pair)
+# are generated into Infisical when missing and consumed here as
+# {{vault.KEY}} references. Non-secret settings (DB user, B2 endpoint/region/
+# bucket, registration flag) are wired directly from variables.
 
 resource "coolify_service" "ente" {
   name        = "Ente Photos and Auth"
   description = ""
 
   server_uuid      = var.coolify_server_uuid
-  project_uuid     = var.project_uuid
+  project_uuid     = var.coolify_project_uuid
   environment_name = var.environment_name
   destination_uuid = var.coolify_destination_uuid
 
   connect_to_docker_network         = false
   is_container_label_escape_enabled = true
 
-  # Ente stores user photos, so log redaction is disabled for this service in
-  # Coolify. Preserved as-is rather than silently "fixed".
+  # Ente stores user photos; log redaction stays off, as deployed. Revisit
+  # deliberately if that trade-off changes.
   redact_all_env_values_in_logs = false
 
   instant_deploy = false
@@ -114,24 +118,28 @@ resource "coolify_service" "ente" {
 
 resource "coolify_environment_variable" "ente" {
   for_each = {
-    POSTGRES_USER                      = { value = local.secrets["POSTGRES_USER"], shown_once = false }
-    POSTGRES_PASSWORD                  = { value = local.secrets["POSTGRES_PASSWORD"], shown_once = true }
-    ENTE_JWT_SECRET                    = { value = local.secrets["ENTE_JWT_SECRET"], shown_once = true }
-    ENTE_KEY_ENCRYPTION                = { value = local.secrets["ENTE_KEY_ENCRYPTION"], shown_once = true }
-    ENTE_KEY_HASH                      = { value = local.secrets["ENTE_KEY_HASH"], shown_once = true }
-    ENTE_S3_B2_EU_CEN_KEY              = { value = local.secrets["ENTE_S3_B2_EU_CEN_KEY"], shown_once = true }
-    ENTE_S3_B2_EU_CEN_SECRET           = { value = local.secrets["ENTE_S3_B2_EU_CEN_SECRET"], shown_once = true }
-    ENTE_S3_B2_EU_CEN_ENDPOINT         = { value = local.secrets["ENTE_S3_B2_EU_CEN_ENDPOINT"], shown_once = false }
-    ENTE_S3_B2_EU_CEN_REGION           = { value = local.secrets["ENTE_S3_B2_EU_CEN_REGION"], shown_once = false }
-    ENTE_S3_B2_EU_CEN_BUCKET           = { value = local.secrets["ENTE_S3_B2_EU_CEN_BUCKET"], shown_once = false }
-    ENTE_INTERNAL_DISABLE_REGISTRATION = { value = local.secrets["ENTE_INTERNAL_DISABLE_REGISTRATION"], shown_once = false }
+    # Non-secret, wired from variables:
+    POSTGRES_USER                      = { value = var.ente_db_user, is_literal = true }
+    ENTE_S3_B2_EU_CEN_ENDPOINT         = { value = local.b2_endpoint, is_literal = true }
+    ENTE_S3_B2_EU_CEN_REGION           = { value = var.b2_bucket_region, is_literal = true }
+    ENTE_S3_B2_EU_CEN_BUCKET           = { value = var.b2_bucket_name, is_literal = true }
+    ENTE_INTERNAL_DISABLE_REGISTRATION = { value = var.ente_disable_registration ? "true" : "false", is_literal = true }
+    # Secrets, resolved by Coolify from Infisical at deploy time:
+    POSTGRES_PASSWORD        = { value = "{{vault.POSTGRES_PASSWORD}}", is_literal = false }
+    ENTE_JWT_SECRET          = { value = "{{vault.ENTE_JWT_SECRET}}", is_literal = false }
+    ENTE_KEY_ENCRYPTION      = { value = "{{vault.ENTE_KEY_ENCRYPTION}}", is_literal = false }
+    ENTE_KEY_HASH            = { value = "{{vault.ENTE_KEY_HASH}}", is_literal = false }
+    ENTE_S3_B2_EU_CEN_KEY    = { value = "{{vault.ENTE_S3_B2_EU_CEN_KEY}}", is_literal = false }
+    ENTE_S3_B2_EU_CEN_SECRET = { value = "{{vault.ENTE_S3_B2_EU_CEN_SECRET}}", is_literal = false }
   }
 
   key          = each.key
   value        = each.value.value
   service_uuid = coolify_service.ente.uuid
 
-  is_literal    = false
+  is_literal    = each.value.is_literal
   is_multiline  = false
-  is_shown_once = each.value.shown_once
+  is_shown_once = false
+
+  depends_on = [coolify_secret_manager_source.ente]
 }
