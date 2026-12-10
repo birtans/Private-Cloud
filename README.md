@@ -59,7 +59,7 @@ stack was verified against 4.7.x).
 2. Set the instance domain in Coolify's general settings if you want a proper
    hostname instead of an IP.
 3. Create an API token under **User Settings → API Tokens** with **read and
-   write** scopes. Export it as `COOLIFY_TOKEN` (step 5).
+   write** scopes. It goes in `terraform.tfvars` as `coolify_token` (step 5).
 4. Collect the UUIDs you need from the UI:
    - **Server UUID:** Servers → your server.
    - **Project UUID:** create a project (e.g. `Self-hosted apps`) and take
@@ -81,9 +81,9 @@ this one is manual:
 2. Create a **machine identity** with Universal Auth enabled and
    org-level rights to create projects and manage secrets (org admin is the
    simple choice for the bootstrap).
-3. Note the **Client ID** and **Client Secret**; export them as
-   `INFISICAL_UNIVERSAL_AUTH_CLIENT_ID` /
-   `INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET`. The projects, environments, and
+3. Note the **Client ID** and **Client Secret**; they go in
+   `terraform.tfvars` as `infisical_client_id` /
+   `infisical_client_secret`. The projects, environments, and
    secrets themselves are created by Terraform — you don't need to pre-create
    anything.
 
@@ -95,9 +95,9 @@ identity. Create a second machine identity for it:
 1. Org role **no-access** (project access is granted by Terraform afterwards
    with the `viewer` role — this identity can only read secrets).
 2. Universal Auth enabled; generate a **client secret**.
-3. Note the **identity ID**, **client ID**, and **client secret**. The first
-   two go in `terraform.tfvars`; the secret is exported as
-   `INFISICAL_COOLIFY_CLIENT_SECRET`.
+3. Note the **identity ID**, **client ID**, and **client secret**. All three
+   go in `terraform.tfvars` (`infisical_coolify_client_identity_id`,
+   `infisical_coolify_client_id`, `infisical_coolify_client_secret`).
 
 This identity is manual on purpose: the Coolify provider validates the client
 id at plan time, and a Terraform-created identity would still be unknown on
@@ -108,8 +108,8 @@ the first plan.
 1. Create an account and note your account/region details.
 2. Create a **root application key** with the capabilities bucket and key
    management need (`listBuckets`, `readBucketInfo`, `writeBucketInfo`,
-   `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`). Export it as
-   `B2_APPLICATION_KEY_ID` / `B2_APPLICATION_KEY`.
+   `listFiles`, `readFiles`, `writeFiles`, `deleteFiles`). They go in
+   `terraform.tfvars` as `b2_key_id` / `b2_application_key`.
 3. This root key is a long-lived provider credential — keep it safe, and
    never use the master key. The **bucket-scoped key Ente actually uses is
    created by Terraform** and stored in Infisical.
@@ -128,51 +128,23 @@ git clone https://github.com/birtans/Private-Cloud/ && cd Private-Cloud
 cp terraform.tfvars.example terraform.tfvars
 ```
 
-Edit `terraform.tfvars`: your Coolify endpoint, server and project UUIDs,
-Infisical org id and the two identity ids, domains, and the B2 bucket name.
-`terraform.tfvars` is git-ignored — and holds no secret values either way.
+Edit `terraform.tfvars` — it holds **everything**, including all
+credentials:
 
-Then export the credentials.
+- Coolify: endpoint, API token, server and project UUIDs.
+- Infisical: host, org id, environment slug, the bootstrap identity's client
+  id/secret, and the reader identity's id/client id/client secret.
+- Backblaze B2: bucket name/region and the root application key pair.
+- Domains and the non-secret Ente settings.
 
-Environment variables live only for the current shell session — no plaintext
-file is created, and nothing lands in git or Terraform state.
+**`terraform.tfvars` is the one secret-bearing file.** It is git-ignored:
+never commit it, never paste it into chats or issues, and on shared machines
+tighten it (`chmod 600` on Linux/macOS; restrict the file's ACL on Windows).
+There are no environment variables anywhere in this stack.
 
-**Linux & macOS** — bash and zsh accept identical syntax (macOS ships zsh by
-default; the commands below work in both):
-
-```bash
-export COOLIFY_TOKEN="***"
-export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"      # bootstrap identity
-export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
-export INFISICAL_COOLIFY_CLIENT_SECRET="***"          # reader identity
-export B2_APPLICATION_KEY_ID="..."                    # root B2 key
-export B2_APPLICATION_KEY="***"
-```
-
-**Windows (PowerShell):**
-
-```powershell
-$env:COOLIFY_TOKEN="***"
-$env:INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"
-$env:INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
-$env:INFISICAL_COOLIFY_CLIENT_SECRET="***"
-$env:B2_APPLICATION_KEY_ID="..."
-$env:B2_APPLICATION_KEY="***"
-```
-
-Notes:
-
-- Run Terraform in the **same terminal window** where you exported the
-  variables — exported values do not carry over to new windows.
-- To persist the Windows variables across sessions (stored in your user
-  profile — less private, your call):
-  `[Environment]::SetEnvironmentVariable("COOLIFY_TOKEN", "***", "User")`.
-  `cmd.exe` works too (`set COOLIFY_TOKEN=*** but PowerShell is
-  recommended.
-- Tip for bash/zsh: prefix each line with a space to keep it out of your
-  shell history (`HISTCONTROL=ignorespace`), or inject the values at runtime
-  with a secrets runner (e.g. `infisical run -- terraform apply`) so they
-  never sit in a shell at all.
+The *generated* application secrets (Ente key encryption/hash, JWT secret,
+DB password, the B2 key for Ente, Vaultwarden admin token) are **not** in
+this file — the stack creates them directly in Infisical.
 
 ## 6. Run Terraform
 

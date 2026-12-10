@@ -1,18 +1,17 @@
 # Copy to terraform.tfvars. NEVER commit terraform.tfvars — it is git-ignored.
 #
-# This file holds ids, endpoints, domains and flags — NOT secret values.
-# Secret values live in Infisical (generated here when missing, preserved
-# when you set them yourself). Credentials go in environment variables:
+# ALL credentials live in this file — there are no environment variables in
+# this stack. That makes terraform.tfvars the one secret-bearing file: keep
+# it private, never commit it, and on shared machines tighten it
+# (chmod 600 on Linux/macOS; restrict the file's ACL on Windows).
 #
-#   export COOLIFY_TOKEN="***"                        # read+write, unscoped
-#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_ID="***"    # bootstrap identity
-#   export INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET="***"
-#   export INFISICAL_COOLIFY_CLIENT_SECRET="***"       # reader identity
-#   export B2_APPLICATION_KEY_ID="..."                # root B2 key
-#   export B2_APPLICATION_KEY="***"
+# The generated application secrets (Ente keys, DB password, the B2 key for
+# Ente, Vaultwarden admin token) are NOT here — the stack creates them
+# directly in Infisical when they are missing.
 
 # --- Coolify ---------------------------------------------------------------
 coolify_endpoint     = "https://coolify.example.com/api/v1"
+coolify_token        = "REPLACE_ME" # API token: read+write, NOT scoped to projects/resources
 coolify_server_uuid  = "REPLACE_ME"
 coolify_project_uuid = "REPLACE_ME"
 environment_name     = "production"
@@ -21,14 +20,16 @@ environment_name     = "production"
 # coolify_destination_uuid = ""
 
 # --- Infisical -------------------------------------------------------------
-infisical_host      = "https://eu.infisical.com"
-infisical_org_id    = "REPLACE_ME"
-infisical_client_id = "REPLACE_ME" # bootstrap machine identity (created manually)
-infisical_env_slug  = "prod"
+infisical_host     = "https://eu.infisical.com"
+infisical_org_id   = "REPLACE_ME"
+infisical_env_slug = "prod"
 
-# Coolify's secret-reader identity (created manually — see README):
-infisical_coolify_client_identity_id = "REPLACE_ME"
-infisical_coolify_client_id          = "REPLACE_ME"
+# Infisical credentials (created manually — see README steps 3.2/3.3):
+infisical_client_id                   = "REPLACE_ME" # bootstrap machine identity
+infisical_client_secret               = "REPLACE_ME"
+infisical_coolify_client_identity_id  = "REPLACE_ME" # Coolify reader identity
+infisical_coolify_client_id           = "REPLACE_ME"
+infisical_coolify_client_secret       = "REPLACE_ME"
 
 # --- Domains ----------------------------------------------------------------
 vault_domain  = "https://vault.example.com"
@@ -37,8 +38,10 @@ photos_domain = "https://photos.example.com"
 locker_domain = "https://locker.example.com"
 
 # --- Backblaze B2 -----------------------------------------------------------
-b2_bucket_name   = "your-ente-photos-bucket"
-b2_bucket_region = "eu-central-003"
+b2_bucket_name     = "your-ente-photos-bucket"
+b2_bucket_region   = "eu-central-003"
+b2_key_id          = "REPLACE_ME" # root application key ID
+b2_application_key = "REPLACE_ME" # root application key (secret half)
 
 # --- Ente (non-secret settings) ----------------------------------------------
 ente_db_user              = "ente"

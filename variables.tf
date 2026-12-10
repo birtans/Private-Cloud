@@ -13,10 +13,9 @@ variable "coolify_endpoint" {
 }
 
 variable "coolify_token" {
-  description = "Coolify API token (read+write, not scoped to projects/resources). Prefer the COOLIFY_TOKEN environment variable."
+  description = "Coolify API token (read+write, not scoped to projects/resources). Lives in terraform.tfvars — never in this repo."
   type        = string
   sensitive   = true
-  default     = null
 }
 
 variable "coolify_server_uuid" {
@@ -56,16 +55,14 @@ variable "infisical_host" {
 }
 
 variable "infisical_client_id" {
-  description = "Bootstrap machine identity client ID. Prefer the INFISICAL_UNIVERSAL_AUTH_CLIENT_ID environment variable."
+  description = "Bootstrap machine identity client ID. Lives in terraform.tfvars."
   type        = string
-  default     = ""
 }
 
 variable "infisical_client_secret" {
-  description = "Bootstrap machine identity client secret. Prefer the INFISICAL_UNIVERSAL_AUTH_CLIENT_SECRET environment variable."
+  description = "Bootstrap machine identity client secret. Lives in terraform.tfvars — never in this repo."
   type        = string
   sensitive   = true
-  default     = null
 }
 
 variable "infisical_org_id" {
@@ -90,10 +87,9 @@ variable "infisical_coolify_client_id" {
 }
 
 variable "infisical_coolify_client_secret" {
-  description = "Client secret of the Coolify reader identity. Prefer the INFISICAL_COOLIFY_CLIENT_SECRET environment variable."
+  description = "Client secret of the Coolify reader identity. Lives in terraform.tfvars — never in this repo."
   type        = string
   sensitive   = true
-  default     = null
 }
 
 # ---------------------------------------------------------------------------
@@ -133,6 +129,17 @@ variable "b2_bucket_region" {
   description = "B2 bucket region, e.g. eu-central-003. The S3 endpoint is derived from it."
   type        = string
   default     = "eu-central-003"
+}
+
+variable "b2_key_id" {
+  description = "Root B2 application key ID (the ID half of the key pair). Lives in terraform.tfvars."
+  type        = string
+}
+
+variable "b2_application_key" {
+  description = "Root B2 application key (the secret half). Lives in terraform.tfvars — never in this repo."
+  type        = string
+  sensitive   = true
 }
 
 # ---------------------------------------------------------------------------
