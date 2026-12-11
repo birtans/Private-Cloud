@@ -13,7 +13,7 @@ variable "coolify_endpoint" {
 }
 
 variable "coolify_token" {
-  description = "Coolify API token (read+write, not scoped to projects/resources). Lives in terraform.tfvars — never in this repo."
+  description = "Coolify API token (read+write+delete, not scoped to projects/resources). Lives in terraform.tfvars — never in this repo."
   type        = string
   sensitive   = true
 }

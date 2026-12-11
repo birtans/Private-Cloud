@@ -11,7 +11,7 @@
 
 # --- Coolify ---------------------------------------------------------------
 coolify_endpoint     = "https://coolify.example.com/api/v1"
-coolify_token        = "REPLACE_ME" # API token: read+write, NOT scoped to projects/resources
+coolify_token        = "REPLACE_ME" # API token: read+write+delete, NOT scoped to projects/resources
 coolify_server_uuid  = "REPLACE_ME"
 coolify_project_uuid = "REPLACE_ME"
 environment_name     = "production"
@@ -20,7 +20,7 @@ environment_name     = "production"
 # coolify_destination_uuid = ""
 
 # --- Infisical -------------------------------------------------------------
-infisical_host     = "https://eu.infisical.com"
+infisical_host     = "https://app.infisical.com"
 infisical_org_id   = "REPLACE_ME"
 infisical_env_slug = "prod"
 

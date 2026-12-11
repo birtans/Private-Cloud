@@ -2,7 +2,7 @@
 # Coolify — services + the Infisical secret-manager integration.
 #
 # The API token comes from terraform.tfvars (var.coolify_token); this repo
-# never contains it. Use a read+write token that is NOT scoped to
+# never contains it. Use a read+write+delete token that is NOT scoped to
 # projects/resources — instance-level endpoints (integration tokens) reject
 # scoped tokens with a 403.
 # ===========================================================================

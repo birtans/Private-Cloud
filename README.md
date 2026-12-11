@@ -58,17 +58,21 @@ stack was verified against 4.7.x).
    `http://<server-ip>:8000`) and create the admin account.
 2. Set the instance domain in Coolify's general settings if you want a proper
    hostname instead of an IP.
-3. Create an API token under **User Settings → API Tokens** with **read and
-   write** scopes. It goes in `terraform.tfvars` as `coolify_token` (step 5).
+3. Create an API token under **User Settings → API Tokens** with the **full
+   permission set — read, write, and delete** (Coolify checks permissions per
+   operation). It goes in `terraform.tfvars` as `coolify_token` (step 5).
 4. Collect the UUIDs you need from the UI:
    - **Server UUID:** Servers → your server.
    - **Project UUID:** create a project (e.g. `Self-hosted apps`) and take
      its UUID from the URL.
 
-> **Token scoping caveat:** API tokens limited to specific projects,
-> environments, or resources cannot use instance-level endpoints (for example
-> integration tokens and S3 storage destinations). Use a token without
-> resource restrictions, or those calls fail with 403.
+> **Token caveats:** API tokens limited to specific projects, environments,
+> or resources cannot use instance-level endpoints (for example integration
+> tokens and S3 storage destinations) — those calls fail with 403. Permissions
+> are also checked **per operation**: a token without `delete` creates
+> integration tokens fine but fails to delete them (`terraform destroy` → 403
+> "Missing required permissions: delete"). Give the token the full permission
+> set and no resource restrictions.
 
 ### 3.2 Infisical — bootstrap machine identity
 
