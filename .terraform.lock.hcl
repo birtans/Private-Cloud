@@ -6,6 +6,7 @@ provider "registry.terraform.io/backblaze/b2" {
   constraints = "~> 0.14"
   hashes = [
     "h1:ClnOxc6PabJl1q59IscQAFSxy+B+HFaeftOHb1HDz5k=",
+    "h1:ZlSIuPqeZ7G0O/rVXh4nz8kHksULFy+dKQ/ImOGg/pk=",
     "zh:20826788287631b400987053b3bacbc99c98b4db94243c24886d126ec414b756",
     "zh:43cdb3f18cb82ddb11ed5822b8573f70fd63f471722ff586ee2a519db935faaf",
     "zh:568b9b62f783635c08c4ea3618c0d72ca9f5064ab9733105afeb041ee5a7ca2d",
@@ -18,6 +19,7 @@ provider "registry.terraform.io/coolify-terraform/coolify" {
   version     = "0.1.38"
   constraints = "~> 0.1"
   hashes = [
+    "h1:J7I//d6tawf5ZjLRln4om1v0ACLn6zgUNChJxwVvtOQ=",
     "h1:tsoa/rle/rs15k/+f+a3e0HzCP5T/U1dOW1cXNdZFg0=",
     "zh:0e2c238a991d15fc870bb732ebd9cd39f6c2afe59145ffdaec6382894712a7b9",
     "zh:1f13745db7a8513a7f215e6b61268962e38be51921716e6e4eb3e9ecfc348a9a",
@@ -53,6 +55,7 @@ provider "registry.terraform.io/hashicorp/random" {
   version     = "3.9.1"
   constraints = "~> 3.7"
   hashes = [
+    "h1:PlW+UZ4EElQF3NQwf41KQwavFujab3Czc51zu9dyVM8=",
     "h1:g40qr7yDmIpaur4SsK5BcOda3HSo1RJ6zHVMqN4EJ+0=",
     "zh:05f4734c1f0be840b711b3eff259ebc5fca436784c728955b1678078466f48d7",
     "zh:0b91bf19371d012434eba1deeb6aab77158def9b39601dcbd94450b3974a2a26",
@@ -75,6 +78,7 @@ provider "registry.terraform.io/infisical/infisical" {
   constraints = "~> 0.20"
   hashes = [
     "h1:aR+9RTfz0T0kpUf/K6C5ufSDOYf3sxytTFOVKX4gJLo=",
+    "h1:x+9rPwUaOth+aGfyoQcMAgGpdyUbb1WQW4Bpk1MkEKw=",
     "zh:072af637eb60fc2a194cc5b1144496d760c393d146e74499f3be976a73289910",
     "zh:121cfbfce714d9023f02d3d8afc1bad2c452265d9df3f49d968680b8cc502986",
     "zh:18618126fcb5177201f94fe8a0058bba5eb4a5408ad5738b93cf4d3e08dccf29",
