@@ -12,7 +12,7 @@
 
 resource "infisical_project" "ente" {
   name                       = "Ente"
-  slug                       = "ente"
+  slug                       = "entephotos" # Infisical requires >= 5 lowercase characters
   should_create_default_envs = false
 }
 
@@ -27,6 +27,10 @@ resource "infisical_secret_folder" "ente_root" {
   environment_slug = var.infisical_env_slug
   folder_path      = "/"
   name             = "Root"
+
+  # The environment must exist before a folder can be created in it: the
+  # slug reference below is a string, not a Terraform dependency.
+  depends_on = [infisical_project_environment.ente_prod]
 }
 
 resource "infisical_project" "bitwarden" {
@@ -46,6 +50,8 @@ resource "infisical_secret_folder" "bitwarden_root" {
   environment_slug = var.infisical_env_slug
   folder_path      = "/"
   name             = "Root"
+
+  depends_on = [infisical_project_environment.bitwarden_prod]
 }
 
 # ---------------------------------------------------------------------------

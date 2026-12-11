@@ -86,6 +86,11 @@ resource "random_password" "bitwarden_admin_token" {
 # ---------------------------------------------------------------------------
 # Secrets written to Infisical (write-only; never duplicated in state)
 # ---------------------------------------------------------------------------
+#
+# Each secret depends on its project's root folder (which depends on the
+# prod environment): referencing an environment by slug string does not
+# create a Terraform dependency, and Infisical rejects a folder/secret
+# whose environment does not exist yet.
 
 resource "infisical_secret" "ente_postgres_password" {
   workspace_id = infisical_project.ente.id
@@ -95,6 +100,8 @@ resource "infisical_secret" "ente_postgres_password" {
   value_wo     = random_password.ente_db_password.result
   # Bump to force a re-write later (value_wo cannot be diffed against state).
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "ente_jwt_secret" {
@@ -104,6 +111,8 @@ resource "infisical_secret" "ente_jwt_secret" {
   name             = "ENTE_JWT_SECRET"
   value_wo         = local.ente_jwt_secret
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "ente_key_encryption" {
@@ -113,6 +122,8 @@ resource "infisical_secret" "ente_key_encryption" {
   name             = "ENTE_KEY_ENCRYPTION"
   value_wo         = random_bytes.ente_key_encryption.base64
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "ente_key_hash" {
@@ -122,6 +133,8 @@ resource "infisical_secret" "ente_key_hash" {
   name             = "ENTE_KEY_HASH"
   value_wo         = random_bytes.ente_key_hash.base64
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "ente_b2_key" {
@@ -131,6 +144,8 @@ resource "infisical_secret" "ente_b2_key" {
   name             = "ENTE_S3_B2_EU_CEN_KEY"
   value_wo         = b2_application_key.ente.application_key
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "ente_b2_secret" {
@@ -140,6 +155,8 @@ resource "infisical_secret" "ente_b2_secret" {
   name             = "ENTE_S3_B2_EU_CEN_SECRET"
   value_wo         = b2_application_key.ente.application_key
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.ente_root]
 }
 
 resource "infisical_secret" "bitwarden_admin_token" {
@@ -149,4 +166,6 @@ resource "infisical_secret" "bitwarden_admin_token" {
   name             = "ADMIN_TOKEN"
   value_wo         = random_password.bitwarden_admin_token.result
   value_wo_version = 1
+
+  depends_on = [infisical_secret_folder.bitwarden_root]
 }
