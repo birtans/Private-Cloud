@@ -19,8 +19,8 @@ output "b2_endpoint" {
 }
 
 output "ente_b2_key_id" {
-  description = "B2 application key ID for Ente (the secret itself lives in Infisical). Null when the key already existed."
-  value       = try(b2_application_key.ente[0].application_key_id, null)
+  description = "B2 application key ID for Ente (the secret itself lives in Infisical)."
+  value       = b2_application_key.ente.application_key_id
 }
 
 output "coolify_integration_token_uuids" {
@@ -31,11 +31,11 @@ output "coolify_integration_token_uuids" {
   }
 }
 
-output "secrets_to_generate" {
-  description = "Secret keys this run will generate into Infisical (empty once everything exists). Keys you added by hand are never touched."
+output "managed_secret_keys" {
+  description = "Secret keys this stack generates and owns in Infisical. Values you overwrite in the Infisical UI are preserved (write-only values are never diffed)."
   value = {
-    ente      = local.ente_missing
-    bitwarden = local.bitwarden_missing
+    ente      = ["POSTGRES_PASSWORD", "ENTE_JWT_SECRET", "ENTE_KEY_ENCRYPTION", "ENTE_KEY_HASH", "ENTE_S3_B2_EU_CEN_KEY", "ENTE_S3_B2_EU_CEN_SECRET"]
+    bitwarden = ["ADMIN_TOKEN"]
   }
 }
 
