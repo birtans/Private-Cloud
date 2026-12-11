@@ -6,8 +6,7 @@ terraform {
     coolify = {
       source = "coolify-terraform/coolify"
       # >= 0.1.38 needed for the integration-token fix (#1149: client-id
-      # validation deferred to apply time). Unreleased as of 2026-12-10 —
-      # see README; the constraint picks the release up automatically.
+      # validation deferred to apply time); shipped 2026-12-11.
       version = "~> 0.1"
     }
 

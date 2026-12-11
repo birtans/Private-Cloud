@@ -63,8 +63,8 @@ resource "infisical_secret_folder" "bitwarden_root" {
 #
 # NOTE: wiring integration tokens to Terraform-created identities requires
 # coolify provider >= 0.1.38 (the #1149 fix deferring client-id validation
-# to apply time). On 0.1.37 the first plan fails with "Missing Infisical
-# client id" — see the README requirement note.
+# to apply time; shipped 2026-12-11). On 0.1.37 the first plan fails with
+# "Missing Infisical client id" — see the README requirement note.
 # ---------------------------------------------------------------------------
 
 resource "infisical_identity" "ente_reader" {

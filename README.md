@@ -95,8 +95,8 @@ only) and wires each one's client id/secret into a Coolify integration
 token. Coolify resolves `{{vault.KEY}}` references at deploy time through
 them.
 
-This requires **coolify provider >= 0.1.38** (the #1149 fix, unreleased as
-of 2026-12-10) — see Caveats for the interim options.
+This requires **coolify provider >= 0.1.38** (the #1149 fix, shipped
+2026-12-11) — see Caveats.
 
 ### 3.4 Backblaze B2 — account and root key
 
@@ -261,15 +261,13 @@ adds indirection, and it also trips a provider bug (see Caveats).
    is `false` on the Ente example because the stack handles photo data and the
    operators chose visible logs; weigh that trade-off per service — especially
    anywhere credentials or personal data flow through environment variables.
-4. **Requires coolify provider >= 0.1.38** (unreleased as of 2026-12-10):
-   wiring the integration tokens to Terraform-created reader identities
-   needs the #1149 fix (client-id validation deferred from plan to apply
-   time). On 0.1.37, `terraform validate` and the first `plan` fail on
-   `coolify_integration_token` with "Missing secret-manager URL" / "Missing
-   Infisical client id" — `validate` never resolves references, and unfixed
-   providers reject unknowns at plan time. With >= 0.1.38 both are clean.
-   Interim: build the provider from `main` + CLI `dev_overrides`, or a local
-   filesystem mirror.
+4. **Requires coolify provider >= 0.1.38** — the #1149 fix (client-id
+   validation deferred from plan to apply time) shipped in 0.1.38
+   (2026-12-11). On 0.1.37, `terraform validate` and the first `plan` fail
+   on `coolify_integration_token` with "Missing secret-manager URL" /
+   "Missing Infisical client id" — `validate` never resolves references,
+   and unfixed providers reject unknowns at plan time. Verified clean
+   against the released 0.1.38.
 5. **Provider maturity.** `coolify-terraform/coolify` is at `0.1.x` with very
    frequent releases. Read the changelog before bumping.
 6. **Compose escaping.** `$${VAR}` in the heredocs produces a literal `${VAR}`

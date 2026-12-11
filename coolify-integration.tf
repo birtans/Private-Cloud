@@ -11,10 +11,10 @@
 # database using APP_KEY (/data/coolify/source/.env). Back that key up
 # separately — a Coolify DB backup does not include it.
 #
-# REQUIREMENT: coolify provider >= 0.1.38. Referencing a not-yet-created
-# identity's client id needs the #1149 fix (validation deferred to apply
-# time); on 0.1.37 the first plan fails with "Missing Infisical client id".
-# See the README for interim options (build from main / dev overrides).
+# REQUIREMENT: coolify provider >= 0.1.38 (shipped 2026-12-11). Referencing
+# a not-yet-created identity's client id needs the #1149 fix (validation
+# deferred to apply time); on 0.1.37 the first plan fails with "Missing
+# Infisical client id".
 
 resource "coolify_integration_token" "infisical_ente" {
   name                 = "infisical-ente"
