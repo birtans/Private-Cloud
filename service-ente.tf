@@ -143,3 +143,23 @@ resource "coolify_environment_variable" "ente" {
 
   depends_on = [coolify_secret_manager_source.ente]
 }
+
+resource "coolify_resource_action" "ente_start" {
+  action        = "start"
+  resource_type = "service"
+  resource_uuid = coolify_service.ente.uuid
+
+  # Only the digest is declassified; these values are config and vault references.
+  triggers = {
+    service_config = nonsensitive(sha256(jsonencode({
+      compose = coolify_service.ente.docker_compose_raw
+      urls    = coolify_service.ente.urls
+    })))
+    environment = nonsensitive(sha256(jsonencode({
+      for key, variable in coolify_environment_variable.ente : key => {
+        value      = variable.value
+        is_literal = variable.is_literal
+      }
+    })))
+  }
+}

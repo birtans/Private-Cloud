@@ -157,12 +157,18 @@ terraform apply
 The first run creates: both Infisical projects (+ `prod` environment and root
 folder), the two per-project reader identities with their access grants, the
 B2 bucket and its application key, all seven secrets, the two Coolify
-integration tokens, both services, and their environment variables.
+integration tokens, both services, their environment variables, and starts
+the services after their configuration is in place.
 
 **Every run after that is safe:** generated values are stable in state and
 write-only values are never diffed, so the stack never overwrites anything —
 including values you changed in the Infisical UI. A secret deleted in the UI
 is recreated with the same value on the next apply.
+
+Changes to a service's Compose configuration, URLs, or environment variables
+trigger its start action again. A no-op `terraform apply` does not redeploy
+services. Coolify may continue deploying asynchronously after Terraform
+finishes.
 
 ## What gets generated (and what stays yours)
 

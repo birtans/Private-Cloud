@@ -67,3 +67,23 @@ resource "coolify_environment_variable" "bitwarden" {
 
   depends_on = [coolify_secret_manager_source.bitwarden]
 }
+
+resource "coolify_resource_action" "bitwarden_start" {
+  action        = "start"
+  resource_type = "service"
+  resource_uuid = coolify_service.bitwarden.uuid
+
+  # Only the digest is declassified; these values are config and vault references.
+  triggers = {
+    service_config = nonsensitive(sha256(jsonencode({
+      compose = coolify_service.bitwarden.docker_compose_raw
+      urls    = coolify_service.bitwarden.urls
+    })))
+    environment = nonsensitive(sha256(jsonencode({
+      for key, variable in coolify_environment_variable.bitwarden : key => {
+        value      = variable.value
+        is_literal = variable.is_literal
+      }
+    })))
+  }
+}
