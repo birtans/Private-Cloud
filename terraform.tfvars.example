@@ -44,3 +44,9 @@ b2_application_key = "REPLACE_ME" # root application key (secret half)
 # --- Ente (non-secret settings) ----------------------------------------------
 ente_db_user              = "ente"
 ente_disable_registration = true
+
+# --- LAN direct access (optional) ---------------------------------------------
+# Uncomment for LAN dual access without DNS (stable IP:port mappings next to
+# the Traefik domain routing). Leave commented/defaults for cloud deployments.
+# enable_direct_ports = true # 3001 museum API, 3002 photos, 3003 locker, 3004 vaultwarden
+# ente_api_origin     = "http://192.168.1.50:3001" # museum URL for the Ente web UI

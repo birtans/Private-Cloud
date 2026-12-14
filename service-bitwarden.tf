@@ -4,6 +4,13 @@
 # Infisical (if missing) and consumed here as a {{vault.ADMIN_TOKEN}}
 # reference — the value never passes through Terraform state.
 
+locals {
+  # With enable_direct_ports, Vaultwarden gets a stable LAN mapping
+  # (http://<host>:3004); otherwise the port stays ephemeral and
+  # Traefik routes by domain.
+  vaultwarden_port = var.enable_direct_ports ? "3004:80" : "80"
+}
+
 resource "coolify_service" "bitwarden" {
   name        = "Bitwarden"
   description = ""
@@ -24,8 +31,8 @@ resource "coolify_service" "bitwarden" {
       vaultwarden:
         image: 'vaultwarden/server:latest'
         restart: unless-stopped
-        expose:
-          - '80'
+        ports:
+          - "${local.vaultwarden_port}"
         volumes:
           - 'vaultwarden-data:/data'
         environment:

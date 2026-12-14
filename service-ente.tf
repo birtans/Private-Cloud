@@ -7,6 +7,18 @@
 # {{vault.KEY}} references. Non-secret settings (DB user, B2 endpoint/region/
 # bucket, registration flag) are wired directly from variables.
 
+locals {
+  # API origin the Ente web UI calls: the museum domain by default, or an
+  # explicit override (e.g. a LAN IP:port) for DNS-free dual access.
+  ente_api_origin = var.ente_api_origin != "" ? var.ente_api_origin : var.museum_domain
+  # Published container ports. With enable_direct_ports these are stable
+  # host mappings (IP:port access); without it they stay ephemeral and
+  # Traefik routes by domain.
+  museum_host_port = var.enable_direct_ports ? "3001:8080" : "8080"
+  web_photos_port  = var.enable_direct_ports ? "3002:3000" : "3000"
+  web_locker_port  = var.enable_direct_ports ? "3003:3009" : "3009"
+}
+
 resource "coolify_service" "ente" {
   name        = "Ente Photos and Auth"
   description = ""
@@ -31,7 +43,7 @@ resource "coolify_service" "ente" {
         image: 'ghcr.io/ente/server:latest'
         pull_policy: always
         ports:
-          - '8080'
+          - "${local.museum_host_port}"
         dns:
           - 8.8.8.8
           - 1.1.1.1
@@ -71,13 +83,13 @@ resource "coolify_service" "ente" {
         image: 'ghcr.io/ente/web:latest'
         pull_policy: always
         ports:
-          - '3000'
-          - '3009'
+          - "${local.web_photos_port}"
+          - "${local.web_locker_port}"
         expose:
           - '3000'
           - '3009'
         environment:
-          - 'ENTE_API_ORIGIN=${var.museum_domain}'
+          - 'ENTE_API_ORIGIN=${local.ente_api_origin}'
         healthcheck:
           test:
             - CMD

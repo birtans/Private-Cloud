@@ -101,6 +101,32 @@ variable "locker_domain" {
 }
 
 # ---------------------------------------------------------------------------
+# LAN direct access (optional dual access)
+# ---------------------------------------------------------------------------
+
+variable "enable_direct_ports" {
+  description = <<-EOT
+    When true, the compose maps stable host ports for direct LAN access
+    (bypassing Traefik): museum API 3001, photos UI 3002, locker UI 3003,
+    Vaultwarden 3004. Leave false for cloud/domain-only deployments —
+    Traefik routes by hostname and no host ports are published.
+  EOT
+  type        = bool
+  default     = false
+}
+
+variable "ente_api_origin" {
+  description = <<-EOT
+    Override for ENTE_API_ORIGIN — the URL the Ente web UI calls for API
+    requests. Leave empty to use var.museum_domain. For LAN dual access
+    without DNS, set it to the museum's direct URL, e.g.
+    http://192.168.1.50:3001.
+  EOT
+  type        = string
+  default     = ""
+}
+
+# ---------------------------------------------------------------------------
 # Backblaze B2
 # ---------------------------------------------------------------------------
 
