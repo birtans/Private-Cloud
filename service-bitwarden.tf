@@ -76,7 +76,7 @@ resource "coolify_environment_variable" "bitwarden" {
 }
 
 resource "coolify_resource_action" "bitwarden_start" {
-  action        = "start"
+  action        = "restart"
   resource_type = "service"
   resource_uuid = coolify_service.bitwarden.uuid
 

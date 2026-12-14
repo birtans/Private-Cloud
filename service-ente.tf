@@ -157,7 +157,7 @@ resource "coolify_environment_variable" "ente" {
 }
 
 resource "coolify_resource_action" "ente_start" {
-  action        = "start"
+  action        = "restart"
   resource_type = "service"
   resource_uuid = coolify_service.ente.uuid
 
