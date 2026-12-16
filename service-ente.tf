@@ -175,3 +175,64 @@ resource "coolify_resource_action" "ente_start" {
     })))
   }
 }
+
+# ---------------------------------------------------------------------------
+# Ente database — Coolify-managed PostgreSQL (backup migration, phase A)
+#
+# The compose-embedded postgres below is invisible to Coolify's backup system
+# (compose named volumes are not Coolify-managed storages), so it cannot be
+# backed up natively. This resource provisions the same database as a
+# Coolify-managed one, which enables scheduled native backups via
+# coolify_database_backup.
+#
+# Two-phase migration (data stays untouched until phase B):
+#   A (this commit): database + backup schedule exist alongside the compose
+#     postgres; Birtan dumps the old DB and restores it into the new one.
+#   B (follow-up, after the restore is verified): the postgres sub-service
+#     and its depends_on/healthcheck references are removed from the compose,
+#     ENTE_DB_HOST points at this database, and the service joins the
+#     Coolify network (connect_to_docker_network) so museum can reach it.
+#
+# Credentials deliberately mirror the compose postgres: same user
+# (var.ente_db_user), same password (the random_password that also feeds the
+# POSTGRES_PASSWORD Infisical secret), same database name — so museum's
+# {{vault.POSTGRES_PASSWORD}} reference and ENTE_DB_USER keep working
+# unchanged across the switch.
+# ---------------------------------------------------------------------------
+
+resource "coolify_database_postgresql" "ente" {
+  name             = "ente-db"
+  project_uuid     = var.coolify_project_uuid
+  server_uuid      = var.coolify_server_uuid
+  environment_name = var.environment_name
+
+  image             = "postgres:15-alpine" # same major version as the compose postgres
+  postgres_user     = var.ente_db_user
+  postgres_password = random_password.ente_db_password.result
+  postgres_db       = "ente_db"
+
+  is_public      = false # only reachable from containers on the Coolify network
+  instant_deploy = true
+
+  # destination_uuid omitted on purpose: this server has a single
+  # destination; Coolify requires the field only for multi-destination
+  # servers and ignores it otherwise.
+}
+
+# Local-only backups for now (Birtan, 2026-12-17): S3/B2 offsite is a later
+# step. Backups land in Coolify's backup directory on the server
+# (<data dir>/backups/databases/.../pg-dump-ente_db-<ts>-<uuid>.dmp,
+# pg_dump --format=custom) and are retained per the settings below. Note:
+# local-only protects against data corruption/accidents, not machine loss.
+resource "coolify_database_backup" "ente" {
+  database_uuid = coolify_database_postgresql.ente.uuid
+
+  frequency = "0 3 * * *" # daily at 03:00 server time
+  enabled   = true
+
+  save_s3               = false
+  retain_amount_locally = 14 # two weeks of daily dumps
+
+  backup_now                       = true # one immediate backup to verify the mechanism end to end
+  missing_backup_notification_days = 2    # fires only if Coolify notification channels are configured
+}
