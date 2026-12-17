@@ -181,7 +181,7 @@ finishes.
   (`server/tools/gen-random-keys`): `ENTE_KEY_ENCRYPTION` = 32 random bytes
   standard base64, `ENTE_KEY_HASH` = 64 random bytes standard base64,
   `ENTE_JWT_SECRET` = 32 random bytes URL-safe base64.
-- `POSTGRES_USER` is fixed (`ente`) — it is not a secret, and the compose
+- `POSTGRES_USER` is fixed (`ente`) — it is not a secret, and the database
   healthcheck expects a known user.
 - The stack generates all seven secrets on the first apply. Values you
   overwrite in the Infisical UI afterwards are preserved — write-only values

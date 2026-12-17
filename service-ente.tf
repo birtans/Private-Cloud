@@ -1,6 +1,8 @@
 # Ente Photos and Auth — example service
 #
-# Three containers: museum (API/auth), web (photos + locker UI), postgres.
+# Two containers: museum (API/auth), web (photos + locker UI). The PostgreSQL
+# database is Coolify-managed (coolify_database_postgresql.ente below) so
+# Coolify's native scheduled backups can run against it.
 #
 # Secret values (DB password, JWT secret, key encryption/hash, B2 key pair)
 # are generated into Infisical when missing and consumed here as
@@ -28,7 +30,9 @@ resource "coolify_service" "ente" {
   environment_name = var.environment_name
   destination_uuid = var.coolify_destination_uuid
 
-  connect_to_docker_network         = false
+  # Joins the compose containers to the destination network so museum can
+  # reach the Coolify-managed database (its container name is the DNS host).
+  connect_to_docker_network         = true
   is_container_label_escape_enabled = true
 
   # Ente stores user photos; log redaction stays off, as deployed. Revisit
@@ -48,7 +52,7 @@ resource "coolify_service" "ente" {
           - 8.8.8.8
           - 1.1.1.1
         environment:
-          - ENTE_DB_HOST=postgres
+          - ENTE_DB_HOST=${coolify_database_postgresql.ente.uuid}
           - ENTE_DB_PORT=5432
           - ENTE_DB_NAME=ente_db
           - 'ENTE_DB_USER=$${POSTGRES_USER:?}'
@@ -65,9 +69,6 @@ resource "coolify_service" "ente" {
           - ENTE_KEY_HASH=$${ENTE_KEY_HASH:?}
           - ENTE_JWT_SECRET=$${ENTE_JWT_SECRET:?}
           - ENTE_INTERNAL_DISABLE_REGISTRATION=$${ENTE_INTERNAL_DISABLE_REGISTRATION:?}
-        depends_on:
-          postgres:
-            condition: service_healthy
         healthcheck:
           test:
             - CMD
@@ -99,21 +100,6 @@ resource "coolify_service" "ente" {
           interval: 30s
           timeout: 10s
           retries: 3
-      postgres:
-        image: 'postgres:15-alpine'
-        environment:
-          - 'POSTGRES_USER=$${POSTGRES_USER:?}'
-          - 'POSTGRES_PASSWORD=$${POSTGRES_PASSWORD:?}'
-          - POSTGRES_DB=ente_db
-        volumes:
-          - 'postgres-data:/var/lib/postgresql/data'
-        healthcheck:
-          test:
-            - CMD-SHELL
-            - 'pg_isready -U ente -d ente_db'
-          interval: 10s
-          timeout: 5s
-          retries: 5
   YAML
 
   urls = [
@@ -177,27 +163,23 @@ resource "coolify_resource_action" "ente_start" {
 }
 
 # ---------------------------------------------------------------------------
-# Ente database — Coolify-managed PostgreSQL (backup migration, phase A)
+# Ente database — Coolify-managed PostgreSQL
 #
-# The compose-embedded postgres below is invisible to Coolify's backup system
-# (compose named volumes are not Coolify-managed storages), so it cannot be
-# backed up natively. This resource provisions the same database as a
-# Coolify-managed one, which enables scheduled native backups via
-# coolify_database_backup.
+# The database used to be a postgres sub-service inside the compose above.
+# Compose-embedded databases are invisible to Coolify's backup system (their
+# named volumes are not Coolify-managed storages), so it could not be backed
+# up natively. It is a Coolify-managed database instead, which enables the
+# scheduled native backups in coolify_database_backup.ente below.
 #
-# Two-phase migration (data stays untouched until phase B):
-#   A (this commit): database + backup schedule exist alongside the compose
-#     postgres; Birtan dumps the old DB and restores it into the new one.
-#   B (follow-up, after the restore is verified): the postgres sub-service
-#     and its depends_on/healthcheck references are removed from the compose,
-#     ENTE_DB_HOST points at this database, and the service joins the
-#     Coolify network (connect_to_docker_network) so museum can reach it.
+# The compose no longer contains postgres. Museum reaches this database via
+# ENTE_DB_HOST=<this resource's uuid> — a Coolify database container's name
+# is its internal DNS hostname — and the service joins the destination
+# network (connect_to_docker_network) so the containers can route to it.
 #
-# Credentials deliberately mirror the compose postgres: same user
+# Credentials are unchanged from the old compose postgres: same user
 # (var.ente_db_user), same password (the random_password that also feeds the
 # POSTGRES_PASSWORD Infisical secret), same database name — so museum's
-# {{vault.POSTGRES_PASSWORD}} reference and ENTE_DB_USER keep working
-# unchanged across the switch.
+# {{vault.POSTGRES_PASSWORD}} reference and ENTE_DB_USER keep working.
 # ---------------------------------------------------------------------------
 
 resource "coolify_database_postgresql" "ente" {
@@ -206,7 +188,7 @@ resource "coolify_database_postgresql" "ente" {
   server_uuid      = var.coolify_server_uuid
   environment_name = var.environment_name
 
-  image             = "postgres:15-alpine" # same major version as the compose postgres
+  image             = "postgres:15-alpine" # same major version as the previous compose postgres
   postgres_user     = var.ente_db_user
   postgres_password = random_password.ente_db_password.result
   postgres_db       = "ente_db"

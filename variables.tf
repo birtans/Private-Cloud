@@ -159,7 +159,7 @@ variable "b2_application_key" {
 variable "ente_db_user" {
   description = <<-EOT
     Postgres user for Ente. Fixed on purpose: it is not a secret, and the
-    compose healthcheck (pg_isready) expects a known user. The password is
+    Coolify database healthcheck expects a known user. The password is
     generated and stored in Infisical.
   EOT
   type        = string
