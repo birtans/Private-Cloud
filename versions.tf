@@ -1,12 +1,9 @@
 terraform {
-  # value_wo (write-only secret values) requires Terraform >= 1.11.
   required_version = ">= 1.11.0"
 
   required_providers {
     coolify = {
-      source = "coolify-terraform/coolify"
-      # >= 0.1.38 needed for the integration-token fix (#1149: client-id
-      # validation deferred to apply time); shipped 2026-12-11.
+      source  = "coolify-terraform/coolify"
       version = "~> 0.1"
     }
 

@@ -1,37 +1,29 @@
-# --- Terraform ---
+# Terraform
 **/.terraform/*
 *.tfstate
 *.tfstate.*
 *.tfstate.backup
 
-# Crash logs
 crash.log
 crash.*.log
 
-# Variable files that may contain secrets
+# Variable files
 *.tfvars
 *.tfvars.json
 !*.tfvars.example
 
-# Override files
 override.tf
 override.tf.json
 *_override.tf
 *_override.tf.json
 
-# CLI configuration
 .terraformrc
 terraform.rc
 
-# Plan output
 *.tfplan
 plan.out
 
-# --- Providers / modules lock (choose one policy) ---
-# Keep .terraform.lock.hcl committed for reproducibility. Uncomment to ignore:
-# .terraform.lock.hcl
-
-# --- Editors / OS ---
+# Editors / OS
 .DS_Store
 .idea/
 .vscode/

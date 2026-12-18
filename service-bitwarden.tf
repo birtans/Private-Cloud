@@ -1,13 +1,4 @@
-# Bitwarden (Vaultwarden) — example service
-#
-# Vaultwarden is a Bitwarden-compatible server. ADMIN_TOKEN is generated into
-# Infisical (if missing) and consumed here as a {{vault.ADMIN_TOKEN}}
-# reference — the value never passes through Terraform state.
-
 locals {
-  # With enable_direct_ports, Vaultwarden gets a stable LAN mapping
-  # (http://<host>:3004); otherwise the port stays ephemeral and
-  # Traefik routes by domain.
   vaultwarden_port = var.enable_direct_ports ? "3004:80" : "80"
 }
 
@@ -80,7 +71,6 @@ resource "coolify_resource_action" "bitwarden_start" {
   resource_type = "service"
   resource_uuid = coolify_service.bitwarden.uuid
 
-  # Only the digest is declassified; these values are config and vault references.
   triggers = {
     service_config = nonsensitive(sha256(jsonencode({
       compose = coolify_service.bitwarden.docker_compose_raw

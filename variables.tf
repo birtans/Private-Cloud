@@ -1,7 +1,3 @@
-# ---------------------------------------------------------------------------
-# Coolify connection
-# ---------------------------------------------------------------------------
-
 variable "coolify_endpoint" {
   description = "Coolify API endpoint, including the /api/v1 suffix."
   type        = string
@@ -44,10 +40,6 @@ variable "coolify_destination_uuid" {
   default     = null
 }
 
-# ---------------------------------------------------------------------------
-# Infisical
-# ---------------------------------------------------------------------------
-
 variable "infisical_host" {
   description = "Infisical instance URL. Infisical Cloud: https://app.infisical.com. This is also the base URL Coolify uses for the secret-manager integration."
   type        = string
@@ -76,10 +68,6 @@ variable "infisical_env_slug" {
   default     = "prod"
 }
 
-# ---------------------------------------------------------------------------
-# Domains (DNS-resolved to the Coolify server; Traefik handles TLS)
-# ---------------------------------------------------------------------------
-
 variable "vault_domain" {
   description = "Public hostname for Vaultwarden. Example: https://vault.example.com"
   type        = string
@@ -99,10 +87,6 @@ variable "locker_domain" {
   description = "Public hostname for the Ente locker web app. Example: https://locker.example.com"
   type        = string
 }
-
-# ---------------------------------------------------------------------------
-# LAN direct access (optional dual access)
-# ---------------------------------------------------------------------------
 
 variable "enable_direct_ports" {
   description = <<-EOT
@@ -126,10 +110,6 @@ variable "ente_api_origin" {
   default     = ""
 }
 
-# ---------------------------------------------------------------------------
-# Backblaze B2
-# ---------------------------------------------------------------------------
-
 variable "b2_bucket_name" {
   description = "Name of the B2 bucket Ente uploads photos to. Must be globally unique in B2."
   type        = string
@@ -151,10 +131,6 @@ variable "b2_application_key" {
   type        = string
   sensitive   = true
 }
-
-# ---------------------------------------------------------------------------
-# Ente settings (non-secret)
-# ---------------------------------------------------------------------------
 
 variable "ente_db_user" {
   description = <<-EOT
