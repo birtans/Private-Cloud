@@ -290,12 +290,10 @@ adds indirection, and it also trips a provider bug (see Caveats).
    that Coolify substitutes from the service env vars at deploy time, while
    `${var.x}` interpolates through Terraform. Never hand-write `COOLIFY_*`
    variables or Traefik labels — Coolify injects those at deploy time.
-7. **B2 bucket CORS is managed outside the provider.** Ente's web clients
-   upload/download straight from the browser to B2, which requires CORS rules
-   on the bucket — but `Backblaze/b2` cannot manage them. `b2.tf` works around
-   it with an apply-time B2 API call (`terraform_data` + `local-exec`, token
-   from the `http` data source). Rules re-apply only when the origin list or
-   bucket changes; adjust them via `b2_cors_allowed_origins`.
+7. **B2 bucket CORS is managed on `b2_bucket.ente`.** Ente's web clients
+   upload/download straight from the browser to B2, so the bucket's
+   `cors_rules` must allow the Photos and Locker origins. Configure additional
+   origins with `b2_cors_allowed_origins`.
 
 ## Verification performed
 

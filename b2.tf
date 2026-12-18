@@ -5,32 +5,23 @@ locals {
 resource "b2_bucket" "ente" {
   bucket_name = var.b2_bucket_name
   bucket_type = "allPrivate"
+
+  cors_rules {
+    cors_rule_name     = local.b2_cors_rule.cors_rule_name
+    allowed_origins    = local.b2_cors_rule.allowed_origins
+    allowed_headers    = local.b2_cors_rule.allowed_headers
+    allowed_operations = local.b2_cors_rule.allowed_operations
+    expose_headers     = local.b2_cors_rule.expose_headers
+    max_age_seconds    = local.b2_cors_rule.max_age_seconds
+  }
 }
 
 # ---------------------------------------------------------------------------
-# B2 bucket CORS — required for browser-direct uploads/downloads
-#
-# Ente's web clients talk to the bucket directly from the browser (museum
-# only presigns), so without bucket CORS rules every request fails preflight
-# ("CORS is not enabled for this bucket"). The backblaze/b2 provider cannot
-# manage bucket CORS, so this calls the B2 API directly:
-#
-#   1. data.http.b2_authorize — master-key auth, issues a short-lived token.
-#      Read-only; safe to run at plan time.
-#   2. terraform_data.b2_cors — apply-time local-exec POSTs b2_update_bucket
-#      with the rules below. Idempotent: re-runs only when the bucket or the
-#      rule set changes. B2 replaces the bucket's whole CORS rule set on
-#      every update.
-#
-# The short-lived token rides in the local-exec command line; it expires
-# within a day and the master key it derives from already lives in
-# terraform.tfvars on the same machine.
+# Ente's web clients upload and download directly from B2, so the bucket's
+# CORS rules must allow the Photos and Locker browser origins.
 # ---------------------------------------------------------------------------
 
 locals {
-  # Decoded b2_authorize_account response: apiUrl + short-lived token.
-  b2_auth = jsondecode(data.http.b2_authorize.response_body)
-
   # Host of the LAN direct-access endpoint, e.g. http://192.168.1.50 from
   # http://192.168.1.50:3001. Empty when ente_api_origin is not set.
   b2_lan_host = var.ente_api_origin != "" ? regex("^(https?://[^:/]+)", var.ente_api_origin)[0] : ""
@@ -48,50 +39,11 @@ locals {
   # One rule covering the four S3 operations Ente's browser client uses.
   # B2 requires maxAgeSeconds and at least one operation per rule.
   b2_cors_rule = {
-    corsRuleName      = "ente-photos-web"
-    allowedOrigins    = local.b2_cors_origins
-    allowedHeaders    = ["*"]
-    allowedOperations = ["S3 Get Object", "S3 Put Object", "S3 Head Object", "S3 Delete Object"]
-    exposeHeaders     = ["ETag"]
-    maxAgeSeconds     = 3000
-  }
-
-  b2_cors_update_body = jsonencode({
-    bucketId   = b2_bucket.ente.bucket_id
-    bucketName = var.b2_bucket_name
-    bucketType = "allPrivate"
-    corsRules  = [local.b2_cors_rule]
-  })
-}
-
-data "http" "b2_authorize" {
-  method = "POST"
-  url    = "https://api.backblazeb2.com/b2api/v2/b2_authorize_account"
-
-  request_headers = {
-    # Master-key basic auth; the key variable is sensitive, so this header is.
-    Authorization = "Basic ${base64encode("${var.b2_key_id}:${var.b2_application_key}")}"
-  }
-}
-
-resource "terraform_data" "b2_cors" {
-  triggers_replace = [
-    b2_bucket.ente.bucket_id,
-    local.b2_cors_update_body,
-  ]
-
-  provisioner "local-exec" {
-    command = <<-EOT
-      set -euo pipefail
-      response=$(curl -sfS -X POST \
-        "${local.b2_auth.apiUrl}/b2api/v2/b2_update_bucket" \
-        -H "Authorization: ${sensitive(local.b2_auth.authorizationToken)}" \
-        -H "Content-Type: application/json" \
-        -d '${local.b2_cors_update_body}')
-      if ! printf '%s' "$response" | grep -q '"bucketId"'; then
-        echo "B2 CORS update failed: $response" >&2
-        exit 1
-      fi
-    EOT
+    cors_rule_name     = "ente-photos-web"
+    allowed_origins    = local.b2_cors_origins
+    allowed_headers    = ["*"]
+    allowed_operations = ["s3_head", "s3_put", "s3_delete", "s3_get"]
+    expose_headers     = ["etag"]
+    max_age_seconds    = 3000
   }
 }
