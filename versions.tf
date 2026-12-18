@@ -17,6 +17,11 @@ terraform {
       version = "~> 0.14"
     }
 
+    http = {
+      source  = "hashicorp/http"
+      version = "~> 3.4"
+    }
+
     random = {
       source  = "hashicorp/random"
       version = "~> 3.7"

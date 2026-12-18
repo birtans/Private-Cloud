@@ -132,6 +132,17 @@ variable "b2_application_key" {
   sensitive   = true
 }
 
+variable "b2_cors_allowed_origins" {
+  description = <<-EOT
+    Browser origins allowed to call the B2 bucket directly (Ente web UI
+    uploads/downloads). Empty (default) derives them from the photos and
+    locker domains plus, when enable_direct_ports is true, the LAN direct
+    ports of the ente_api_origin host.
+  EOT
+  type        = list(string)
+  default     = []
+}
+
 variable "ente_db_user" {
   description = <<-EOT
     Postgres user for Ente. Fixed on purpose: it is not a secret, and the
