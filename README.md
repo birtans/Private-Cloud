@@ -137,6 +137,11 @@ credentials:
 - Backblaze B2: bucket name/region and the root application key pair.
 - Domains and the non-secret Ente settings.
 
+> **Ente sign-ups are disabled by default.** `ente_disable_registration`
+> defaults to `true`, so new users cannot register. To enable user creation,
+> set `ente_disable_registration = false` in `terraform.tfvars` and re-apply
+> — the stack does not flip it on its own.
+
 **`terraform.tfvars` is the one secret-bearing file.** It is git-ignored:
 never commit it, never paste it into chats or issues, and on shared machines
 tighten it (`chmod 600` on Linux/macOS; restrict the file's ACL on Windows).
