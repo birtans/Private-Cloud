@@ -94,6 +94,21 @@ resource "coolify_service" "ente" {
   ]
 }
 
+resource "coolify_database_postgresql" "ente" {
+  name             = "ente-db"
+  project_uuid     = var.coolify_project_uuid
+  server_uuid      = var.coolify_server_uuid
+  environment_name = var.environment_name
+
+  image             = "postgres:15-alpine"
+  postgres_user     = var.ente_db_user
+  postgres_password = random_password.ente_db_password.result
+  postgres_db       = "ente_db"
+
+  is_public      = false
+  instant_deploy = true
+}
+
 resource "coolify_environment_variable" "ente" {
   for_each = {
     POSTGRES_USER                      = { value = var.ente_db_user, is_literal = true }
@@ -137,21 +152,6 @@ resource "coolify_resource_action" "ente_start" {
       }
     })))
   }
-}
-
-resource "coolify_database_postgresql" "ente" {
-  name             = "ente-db"
-  project_uuid     = var.coolify_project_uuid
-  server_uuid      = var.coolify_server_uuid
-  environment_name = var.environment_name
-
-  image             = "postgres:15-alpine"
-  postgres_user     = var.ente_db_user
-  postgres_password = random_password.ente_db_password.result
-  postgres_db       = "ente_db"
-
-  is_public      = false
-  instant_deploy = true
 }
 
 resource "coolify_database_backup" "ente" {
